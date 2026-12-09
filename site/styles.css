@@ -186,6 +186,21 @@ a.badge:hover { border-color: currentColor; color: var(--text); }
 
 /* Apps: one panel each */
 .panels { list-style: none; padding: 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+/* More than one app: side by side, one in view at a time, moved by swipe, scroll or the buttons above. */
+.panels.is-carousel {
+  position: relative;
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  border-radius: 20px;
+}
+.panels.is-carousel > .panel { flex: 0 0 100%; scroll-snap-align: start; }
+.panels.is-paged { scrollbar-width: none; }
+.panels.is-paged::-webkit-scrollbar { display: none; }
+.pager { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+.pager[hidden] { display: none; }
 .panel {
   display: flex;
   flex-direction: column;
@@ -202,7 +217,7 @@ a.badge:hover { border-color: currentColor; color: var(--text); }
 .panel .blurb { font-size: clamp(1.15rem, 1.9vw, 1.4rem); line-height: 1.4; max-width: 34em; margin-top: 24px; }
 .panel .note { color: var(--on-purple-muted); max-width: 44em; margin-top: 12px; }
 .panel .lang, .panel .package { color: var(--on-purple-muted); }
-.panel .lang-typescript::before { background: #7db4ee; }
+.panel .lang::before { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.55); }
 .panel .package code { color: var(--on-purple); }
 .panel.is-soon .lang, .panel.is-soon .package { color: var(--muted); }
 .panel .links { margin-top: auto; padding-top: 32px; }
@@ -238,7 +253,7 @@ a.badge:hover { border-color: currentColor; color: var(--text); }
 .row .links { padding-top: 6px; }
 .row { transition: background-color 0.2s; }
 .row.is-lit h3 { color: var(--link); }
-.panel.is-lit { outline: 3px solid var(--verdigris); outline-offset: 3px; }
+.panel.is-lit { outline: 3px solid var(--verdigris); outline-offset: -3px; }
 .row.is-soon h3, .row.is-soon .blurb { color: var(--muted); }
 .row:target h3, .panel:target h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.15em; }
 

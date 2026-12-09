@@ -4,6 +4,7 @@
 //   1. Lifts the plan into a 3D theatre that turns slowly and follows the pointer.
 //   2. Ties each seat to its entry: point at one and the other lights up; click a seat to jump to the entry.
 //   3. Makes the language buttons narrow the library index.
+//   4. With more than one app, makes the app buttons bring that app's panel into view.
 (() => {
   "use strict";
   const svg = document.querySelector(".theatre");
@@ -24,7 +25,7 @@
     seat.addEventListener("pointerenter", () => light(true));
     seat.addEventListener("pointerleave", () => light(false));
     seat.addEventListener("click", () => {
-      entry.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "center" });
+      entry.scrollIntoView({ behavior: still.matches ? "auto" : "smooth", block: "center", inline: "start" });
       history.replaceState(null, "", `#${seat.dataset.id}`);
     });
     entry.addEventListener("pointerenter", () => seat.classList.add("is-lit"));
@@ -48,6 +49,31 @@
       for (const row of rows) row.hidden = !has(row, language);
       for (const seat of seats) seat.classList.toggle("is-dim", !has(seat, language));
     });
+  }
+
+  // ---- App panels, one at a time --------------------------------------------------------------------------
+  const pager = document.querySelector(".pager");
+  const panels = document.querySelector(".panels.is-carousel");
+  if (pager && panels) {
+    const chips = [...pager.querySelectorAll(".chip")];
+    pager.hidden = false;
+    panels.classList.add("is-paged");
+    pager.addEventListener("click", (event) => {
+      const chip = event.target.closest(".chip");
+      const panel = chip && document.getElementById(chip.dataset.show);
+      if (panel) panels.scrollTo({ left: panel.offsetLeft, behavior: still.matches ? "auto" : "smooth" });
+    });
+    // Whichever panel fills the view, by button, swipe or a link to it, is the one marked as showing.
+    const showing = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          for (const chip of chips) chip.setAttribute("aria-pressed", String(chip.dataset.show === entry.target.id));
+        }
+      },
+      { root: panels, threshold: 0.6 },
+    );
+    for (const panel of panels.children) showing.observe(panel);
   }
 
   // ---- The theatre in 3D ----------------------------------------------------------------------------------
