@@ -24,7 +24,8 @@ which the CSP in [`site/_headers`](site/_headers) blocks.
 
 [`site/theatre.js`](site/theatre.js) is the only script, with no dependencies. It lifts the flat theatre plan into a
 3D theatre that turns slowly and follows the pointer, lights up a seat and its entry together, and makes the language
-buttons work. With the script blocked the page still shows the flat plan and the whole list, and with reduced motion
+buttons work. Once the list holds more than one app, the panels show one at a time, with a button per app to click
+through them (nothing rotates on its own). With the script blocked the page still shows the flat plan and the whole list, and with reduced motion
 requested the theatre stands still.
 
 ## Add or change an entry

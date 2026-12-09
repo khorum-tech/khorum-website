@@ -232,6 +232,17 @@ function filter(apps) {
   return `      <div class="filter" role="group" aria-label="Show libraries for" hidden>${chip("", "All", true)}${present.map((l) => chip(l, LANGUAGES[l], false)).join("")}</div>\n`;
 }
 
+/**
+ * With more than one app, the panels sit side by side and show one at a time: swipe or scroll between them, or use
+ * these buttons, one per app. Nothing rotates on its own. Hidden until theatre.js, which makes them work, runs.
+ */
+function pager(apps) {
+  if (apps.length < 2) return "";
+  const chip = (app, i) =>
+    `<button type="button" class="chip" data-show="${escapeHtml(app.id)}" aria-pressed="${i === 0}">${escapeHtml(app.name)}</button>`;
+  return `      <div class="pager" role="group" aria-label="Show app" hidden>${apps.map(chip).join("")}</div>\n`;
+}
+
 function section(id, title, intro, apps, listClass, draw, extra = "") {
   if (!apps.length) return "";
   return `    <section id="${id}" aria-labelledby="${id}-title">
@@ -252,8 +263,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const round = (n) => Math.round(n * 10) / 10;
 
 /**
- * The hero drawing: the plan of a theatre, with one seat marked per entry (apps in the front tier, libraries
- * further back). Decorative, since the lists below say the same thing, so it is hidden from screen readers. It uses
+ * The hero drawing: the plan of a theatre, with one seat marked per entry (apps at the front, libraries further
+ * back). Decorative, since the lists below say the same thing, so it is hidden from screen readers. It uses
  * presentation attributes and classes only, because the CSP allows no inline styles. Past LABEL_LIMIT entries the
  * names would collide, so the seats go unlabelled.
  */
@@ -270,10 +281,17 @@ export function renderTheatre(entries) {
     })
     .join("");
   const labelled = entries.length <= LABEL_LIMIT;
+  // Apps share the front of the house and libraries the back, each group spread evenly across its own rows.
+  const spread = (n, from, to) => (i) => (n === 1 ? 90 : round(from - (i * (from - to)) / (n - 1)));
+  const front = entries.filter((e) => e.kind === "app");
+  const rear = entries.filter((e) => e.kind !== "app");
+  const [frontAt, rearAt] = [spread(front.length, 150, 30), spread(rear.length, 160, 20)];
   const seats = entries
-    .map((app, i) => {
-      const deg = entries.length === 1 ? 90 : round(160 - (i * 140) / (entries.length - 1));
-      const tier = app.kind === "app" ? 0 : i % 2 ? 2 : 4;
+    .map((app) => {
+      const isApp = app.kind === "app";
+      const i = (isApp ? front : rear).indexOf(app);
+      const deg = isApp ? frontAt(i) : rearAt(i);
+      const tier = isApp ? (front.length > 2 ? 1 : 0) : i % 2 ? 4 : 2;
       const r = tiers[tier];
       const [x, y] = [round(r * Math.cos((deg * Math.PI) / 180)), round(-r * Math.sin((deg * Math.PI) / 180))];
       const kind = `${app.kind}${app.status === "live" ? "" : " soon"}`;
@@ -342,7 +360,7 @@ ${stage ? `  <div class="stage-banner" role="note">Stage: a preview of the next 
   </div>
   <main id="main" class="wrap">
 ${[
-  section("apps", "Apps", "Hosted by Khorum. Open one in a browser.", hosted, "panels", panel),
+  section("apps", "Apps", "Hosted by Khorum. Open one in a browser.", hosted, hosted.length > 1 ? "panels is-carousel" : "panels", panel, pager(hosted)),
   section("libraries", "Libraries", "Published and ready to add to your build.", libraries, "rows", row, filter(libraries)),
 ]
   .filter(Boolean)

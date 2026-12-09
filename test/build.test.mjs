@@ -154,6 +154,16 @@ describe("renderPage", () => {
     assert.doesNotMatch(html, / style=|<style|<script(?! src="\/theatre\.js" defer><\/script>)| on[a-z]+="/);
   });
 
+  it("shows several apps one at a time, with a button each, and leaves a single app alone", () => {
+    assert.match(html, /<ul class="panels is-carousel">/);
+    assert.match(html, /<div class="pager" role="group" aria-label="Show app" hidden>/);
+    assert.match(html, /data-show="demo" aria-pressed="true">Demo</);
+    assert.match(html, /data-show="soon" aria-pressed="false">Soon</);
+    const one = renderPage(validateApps({ apps: [live()] }), { year: 2026 });
+    assert.match(one, /<ul class="panels">/);
+    assert.doesNotMatch(one, /class="pager"/);
+  });
+
   it("names each entry's languages", () => {
     const card = html.slice(html.indexOf('" id="lib"'), html.indexOf("\n        </li>", html.indexOf('" id="lib"')));
     assert.match(html, /<li class="row" id="lib" data-languages="kotlin java">/);
@@ -186,7 +196,7 @@ describe("renderTheatre", () => {
     assert.match(svg, /class="seat app soon"/);
     assert.match(svg, /Entry &lt;1&gt;/);
     assert.match(svg, /aria-hidden="true"/);
-    assert.match(svg, /<g class="seat-at" data-id="e1" data-deg="160" data-tier="0" data-languages="">/);
+    assert.match(svg, /<g class="seat-at" data-id="e1" data-deg="150" data-tier="0" data-languages="">/);
   });
 
   it("drops the names once they would collide", () => {
