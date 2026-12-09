@@ -48,15 +48,21 @@ jobs:
     steps:
       - id: setup
         name: Check prod is set up
+        # Each flag is true or false only; no value reaches the log.
         env:
-          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
-          if [ "$HAS_TOKEN" = "true" ] && [ "$HAS_ACCOUNT" = "true" ]; then
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            flag="HAS_$name"
+            [ "${!flag}" = "true" ] || missing="$missing $name"
+          done
+          if [ -z "$missing" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Cloudflare secrets not visible::The organization secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID don't reach this repository; add khorum-website to their repository access."
+            echo "::notice title=Cloudflare secrets not visible::Not visible to this repository:$missing. Add khorum-website to those organization secrets' repository access, or create them."
           fi
       - if: steps.setup.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,15 +101,25 @@ jobs:
     steps:
       - id: setup
         name: Check stage is set up
+        # Each flag is true or false only; no value reaches the log. The run's summary lists which names it sees.
         env:
-          HAS_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN != '' || secrets.CLOUDFLARE_API_TOKEN != '' }}
-          HAS_ACCOUNT: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID != '' || vars.STAGE_CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '' || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_STAGE_CLOUDFLARE_API_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN != '' }}
+          HAS_STAGE_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID != '' || vars.STAGE_CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
-          if [ "$HAS_TOKEN" = "true" ] && [ "$HAS_ACCOUNT" = "true" ]; then
+          seen=""; missing=""
+          for name in STAGE_CLOUDFLARE_API_TOKEN STAGE_CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            flag="HAS_$name"
+            if [ "${!flag}" = "true" ]; then seen="$seen $name"; else missing="$missing $name"; fi
+          done
+          echo "Cloudflare names visible:${seen:- none}. Not visible:${missing:- none}." >> "$GITHUB_STEP_SUMMARY"
+          if { [ "$HAS_STAGE_CLOUDFLARE_API_TOKEN" = "true" ] || [ "$HAS_CLOUDFLARE_API_TOKEN" = "true" ]; } &&
+             { [ "$HAS_STAGE_CLOUDFLARE_ACCOUNT_ID" = "true" ] || [ "$HAS_CLOUDFLARE_ACCOUNT_ID" = "true" ]; }; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Cloudflare secrets not visible::The organization secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID don't reach this repository; add khorum-website to their repository access."
+            echo "::notice title=Cloudflare secrets not visible::Visible:${seen:- none}. Not visible:${missing:- none}. Stage needs a token and an account ID (STAGE_ or plain); add khorum-website to those organization secrets' repository access, or create them."
           fi
       - if: steps.setup.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
