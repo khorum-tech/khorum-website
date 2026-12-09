@@ -1,0 +1,3 @@
+# Code owners review every change. Only PRs from branches in this repository deploy to stage
+# (.github/workflows/deploy.yml).
+* @violabs-josh

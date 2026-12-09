@@ -1,0 +1,127 @@
+name: deploy
+
+# Every push to main deploys khorum.org. Every push to a PR from a branch in this repository deploys stage
+# (stage.khorum.org), once the tests pass: stage shows the last PR pushed. A merge or close never deploys stage.
+# Until a job's Cloudflare secrets exist it skips its deploy with a notice instead of failing (README: one-time setup).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Put any branch of this repository on stage by hand: Actions → deploy → Run workflow.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # The build checks apps.yaml too, so a broken entry fails here before it can deploy.
+      - run: npm run build
+      - run: npm run build:stage
+
+  # Prod. Its Cloudflare token lives in the `Prod` environment, which only `main` may use (Settings → Environments),
+  # so no pull request's code ever runs with it.
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: Prod
+      url: https://khorum.org
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - id: setup
+        name: Check prod is set up
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = "true" ] && [ "$HAS_ACCOUNT" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Prod not set up yet::Add CLOUDFLARE_API_TOKEN (secret) and CLOUDFLARE_ACCOUNT_ID (secret or variable) to the Prod environment (README: one-time setup)."
+          fi
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      # No install scripts where a Cloudflare token is about: a dependency can't run code before wrangler does.
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm ci --ignore-scripts
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm run build
+      - if: steps.setup.outputs.ready == 'true'
+        run: ./node_modules/.bin/wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Stage. Its own token lives in the `stage` environment (STAGE_CLOUDFLARE_*), which must allow PR branches.
+  # Fork PRs never get stage: GitHub gives them no secrets, and this job never runs their code with the token
+  # (never switch to pull_request_target). Bots' PRs don't deploy either.
+  stage:
+    needs: test
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: stage
+      url: https://stage.khorum.org
+    concurrency:
+      group: stage
+      cancel-in-progress: false
+    steps:
+      - id: setup
+        name: Check stage is set up
+        env:
+          HAS_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID != '' || vars.STAGE_CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = "true" ] && [ "$HAS_ACCOUNT" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Stage not set up yet::Add STAGE_CLOUDFLARE_API_TOKEN (secret) and STAGE_CLOUDFLARE_ACCOUNT_ID (secret or variable) to the stage environment (README: one-time setup)."
+          fi
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm ci --ignore-scripts
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm run build:stage
+      - if: steps.setup.outputs.ready == 'true'
+        run: |
+          ./node_modules/.bin/wrangler deploy --env stage
+          echo "Stage is live at https://stage.khorum.org" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID || vars.STAGE_CLOUDFLARE_ACCOUNT_ID }}

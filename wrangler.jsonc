@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // A Worker with static assets only: no script runs, Cloudflare serves dist/ (built by scripts/build.mjs).
+  "name": "khorum-site",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths get site/404.html with a 404 status.
+    "not_found_handling": "404-page"
+  },
+  // Every hostname prod answers on. Wrangler treats `routes` as the Worker's whole set of custom domains, so a
+  // name left out here is detached on the next deploy (each merge to main). Cloudflare creates the DNS record for
+  // a custom domain; the name must not already have an A, AAAA or CNAME record pointing elsewhere.
+  "routes": [{ "pattern": "khorum.org", "custom_domain": true }],
+  "env": {
+    // Stage: `wrangler deploy --env stage`. routes don't inherit, so stage lists its own.
+    "stage": {
+      "name": "khorum-site-stage",
+      "routes": [{ "pattern": "stage.khorum.org", "custom_domain": true }]
+    }
+  }
+}

@@ -1,0 +1,68 @@
+# Everything khorum.org lists. Add an app with one entry; the build (scripts/build.mjs) checks every entry and
+# fails on a mistake, so a bad entry never reaches the site.
+#
+#   id:       short, lowercase, unique (a-z, 0-9, -)
+#   name:     what the card shows
+#   kind:     app (a hosted app) or library (code you use from a package or repo)
+#   status:   live, or coming-soon (shown greyed out, with no link)
+#   blurb:    one sentence
+#   url:      https link to the app (required when live, left out when coming-soon). Never a -stage hostname.
+#   repo:     https link to the source (optional; leave out for a private repo)
+#   license:  SPDX id, such as MIT, Apache-2.0 or FSL-1.1-ALv2 (optional)
+#   note:     a short extra line, such as "Invite-only for now" (optional)
+#
+# For a library, url is where people start: usually the repo.
+
+apps:
+  - id: daidal
+    name: Daidal
+    kind: app
+    status: live
+    blurb: Architecture diagrams that stay true, with typed nodes, tags, views and linked C4 levels in a small format an AI can read and write.
+    url: https://daidal.khorum.org
+    repo: https://github.com/khorum-tech/daidal
+    license: FSL-1.1-ALv2
+    note: Invite-only for now. Self-hosting works on a Cloudflare account.
+
+  - id: storybild
+    name: Storybild
+    kind: app
+    status: live
+    blurb: A workspace for building story worlds, keeping a universe's characters, places and timelines together on one canvas.
+    url: https://storybild.khorum.org
+
+  - id: spektr
+    name: Spektr
+    kind: library
+    status: live
+    blurb: Mock the network calls your Kotlin and Java code makes, REST and SOAP alike.
+    url: https://github.com/khorum-tech/spektr
+    repo: https://github.com/khorum-tech/spektr
+    license: MIT
+
+  - id: konstellation
+    name: Konstellation
+    kind: library
+    status: live
+    blurb: Build type-safe DSLs in Kotlin.
+    url: https://github.com/khorum-tech/konstellation-dsl
+    repo: https://github.com/khorum-tech/konstellation-dsl
+    license: Apache-2.0
+
+  - id: relikquary
+    name: Relikquary
+    kind: library
+    status: live
+    blurb: An entry point for JAR-based artifact management.
+    url: https://github.com/khorum-tech/relikquary
+    repo: https://github.com/khorum-tech/relikquary
+    license: Apache-2.0
+
+  - id: khorum-ai-marketplace
+    name: Khorum AI Marketplace
+    kind: library
+    status: live
+    blurb: A curated marketplace of AI skills.
+    url: https://github.com/khorum-tech/khorum-ai-marketplace
+    repo: https://github.com/khorum-tech/khorum-ai-marketplace
+    license: MIT
