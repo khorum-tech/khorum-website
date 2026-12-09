@@ -15,6 +15,7 @@
   --muted: #5f5766;
   --rule: #d6d1dc;
   --plan: #b9b2c2;
+  --tier: #e4e0ea;
   --purple: #66023c;
   --link: #66023c;
   --verdigris: #2f6f62;
@@ -35,6 +36,7 @@
     --muted: #aaa1b1;
     --rule: #37303f;
     --plan: #4a4154;
+    --tier: #2a2531;
     --link: #e79bbf;
     --verdigris: #7fc4b4;
   }
@@ -83,8 +85,8 @@ a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-ra
 /* Hero */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 48px;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
+  gap: 40px;
   align-items: center;
   padding-top: 56px;
   padding-bottom: 88px;
@@ -98,12 +100,21 @@ a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-ra
 }
 .lede { color: var(--muted); font-size: 1.15rem; max-width: 34em; margin-top: 22px; }
 
-.theatre { display: block; width: 100%; height: auto; }
-.plan { stroke: var(--plan); stroke-width: 1.5; }
+.theatre { display: block; width: 100%; height: auto; overflow: visible; }
+.plan { stroke: var(--plan); stroke-width: 1.5; stroke-linejoin: round; }
+.plan .tread, .plan .floor, .plan .roof { fill: var(--surface); }
+.plan .riser, .plan .stage { fill: var(--tier); }
+.plan .roof { fill: var(--surface); }
+.plan .crowd { stroke: var(--muted); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0.1 9; opacity: 0.5; }
+.is-3d .seat-at { cursor: pointer; }
+.seat-at { transition: opacity 0.2s; }
+.seat-at.is-dim { opacity: 0.18; }
+.seat-at.is-lit .seat { stroke: var(--link); stroke-width: 4; paint-order: stroke; }
+.seat-at.is-lit .seat.app { stroke: var(--verdigris); }
 .seat.app { fill: var(--purple); }
-.seat.library { fill: var(--bg); stroke: var(--verdigris); stroke-width: 2.5; }
+.seat.library { fill: var(--surface); stroke: var(--verdigris); stroke-width: 2.5; }
 .seat.soon { fill: var(--bg); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
-.seat-name { font-family: var(--body); font-size: 15px; font-weight: 600; fill: var(--text); stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
+.seat-name { font-family: var(--body); font-size: 15px; font-weight: 600; fill: var(--text); stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
 .seat-name.soon { fill: var(--muted); }
 .legend { list-style: none; padding: 0; display: flex; justify-content: center; gap: 28px; margin-top: 14px; color: var(--muted); font-size: 0.95rem; }
 .legend li { display: flex; align-items: center; gap: 8px; }
@@ -120,7 +131,44 @@ main section { padding-bottom: 88px; scroll-margin-top: 24px; }
 h2 { font-weight: 600; font-size: 1.8rem; line-height: 1.15; letter-spacing: -0.025em; }
 .intro { color: var(--muted); }
 
-.badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.badges { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+
+/* Languages: a coloured dot and a name. The dot colours follow each language's own mark. */
+.langs { list-style: none; padding: 0; display: flex; gap: 6px 12px; flex-wrap: wrap; }
+.lang { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.lang::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.lang-kotlin::before { background: #7f52ff; }
+.lang-java::before { background: #e76f00; }
+.lang-typescript::before { background: #3178c6; }
+.lang-javascript::before { background: #d6b600; }
+.lang-python::before { background: #3776ab; }
+.lang-github-actions::before { background: #2088ff; }
+
+/* Where it is published */
+.packages { display: flex; gap: 8px 20px; flex-wrap: wrap; margin-top: 12px; }
+.package { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; text-decoration: none; font-size: 0.9rem; color: var(--muted); }
+.package .registry { font-weight: 600; white-space: nowrap; }
+.package code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.85rem; color: var(--text); overflow-wrap: anywhere; }
+.package:hover code { text-decoration: underline; }
+
+/* Language filter */
+.filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+.filter[hidden] { display: none; }
+.chip {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--text); }
+.chip:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.row[hidden] { display: none; }
 .badge {
   font-size: 0.8rem;
   font-weight: 500;
@@ -153,6 +201,10 @@ a.badge:hover { border-color: currentColor; color: var(--text); }
 .panel a.badge:hover { border-color: #fff; color: #fff; }
 .panel .blurb { font-size: clamp(1.15rem, 1.9vw, 1.4rem); line-height: 1.4; max-width: 34em; margin-top: 24px; }
 .panel .note { color: var(--on-purple-muted); max-width: 44em; margin-top: 12px; }
+.panel .lang, .panel .package { color: var(--on-purple-muted); }
+.panel .lang-typescript::before { background: #7db4ee; }
+.panel .package code { color: var(--on-purple); }
+.panel.is-soon .lang, .panel.is-soon .package { color: var(--muted); }
 .panel .links { margin-top: auto; padding-top: 32px; }
 .panel .links a { color: var(--on-purple); }
 .panel .links a:focus-visible, .panel a.badge:focus-visible { outline-color: #fff; }
@@ -184,6 +236,9 @@ a.badge:hover { border-color: currentColor; color: var(--text); }
 .row .blurb { font-size: 1.1rem; max-width: 34em; padding-top: 5px; }
 .row .note { color: var(--muted); font-size: 0.95rem; margin-top: 6px; }
 .row .links { padding-top: 6px; }
+.row { transition: background-color 0.2s; }
+.row.is-lit h3 { color: var(--link); }
+.panel.is-lit { outline: 3px solid var(--verdigris); outline-offset: 3px; }
 .row.is-soon h3, .row.is-soon .blurb { color: var(--muted); }
 .row:target h3, .panel:target h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.15em; }
 
