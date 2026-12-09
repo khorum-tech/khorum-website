@@ -2,8 +2,17 @@
 
 [khorum.org](https://khorum.org): one page that lists Khorum's apps and open source libraries.
 
-The list lives in [`apps.yaml`](apps.yaml). Adding an app is one entry there; the build turns it into a card. Plain
+The list lives in [`apps.yaml`](apps.yaml). Adding an entry there is the whole job: the build draws an app as a
+panel and a library as a row of the index, and marks a seat for it in the theatre plan at the top of the page. Plain
 HTML and CSS, no client-side JavaScript, hosted as a Cloudflare Worker with static assets.
+
+## Look
+
+Two typefaces, both served from [`site/fonts`](site/fonts) under the SIL Open Font License (the CSP allows no
+third-party hosts): Marcellus for names and headings, Instrument Sans for the rest. Colours and layout live in
+[`site/styles.css`](site/styles.css), with a dark scheme that follows the reader's system setting. The page markup
+comes from `renderPage` in [`scripts/build.mjs`](scripts/build.mjs); it can't use inline styles or scripts, which the
+CSP in [`site/_headers`](site/_headers) blocks.
 
 ## Add or change an entry
 
