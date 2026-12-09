@@ -51,6 +51,17 @@ with no link, a coming-soon entry with one, an unknown language, or a live libra
 
 Stage shows the last PR pushed. Fork PRs never deploy. See [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
 
+Every push to `main` runs the tests first, except a push that is one commit changing only `apps.yaml`: that deploys
+straight away, and the deploy's own build still checks the file.
+
+## Versions
+
+A package in `apps.yaml` can carry `version`, shown next to its name. You don't need to keep it by hand: after a
+release, public-cicd's publish workflows (Maven Central and Gradle Plugin Portal) commit the new version of each
+package they published to `main` here, which deploys `khorum.org` without a test run. A package that isn't listed in
+`apps.yaml` is skipped. That commit needs the khorum-tech organization secret `KHORUM_WEBSITE_TOKEN` (a fine-grained
+token with Contents read and write on this repository) to reach the publishing repository.
+
 ## Cloudflare credentials
 
 The workflow reads the khorum-tech organization secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, the

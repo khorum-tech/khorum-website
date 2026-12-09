@@ -63,6 +63,16 @@ describe("validateApps", () => {
     assert.deepEqual(Object.keys(names).sort(), Object.keys(REGISTRIES).sort());
     for (const [registry, name] of Object.entries(names)) validateApps({ apps: [library({ packages: [{ registry, name }] })] });
   });
+  it("accepts a released version on a package", () => {
+    for (const version of ["1.4.0", "2.0.0-rc.1", "0.1.0+build.5"]) {
+      validateApps({ apps: [library({ packages: [{ ...published[0], version }] })] });
+    }
+  });
+  it("rejects a version that isn't a release", () => {
+    for (const version of ["1.4", "latest", "1.4.0-SNAPSHOT x", 1.4]) {
+      rejects([library({ packages: [{ ...published[0], version }] })], /released version/);
+    }
+  });
   it("names every problem at once", () => {
     assert.throws(() => validateApps({ apps: [live({ kind: "x", status: "y" })] }), /2 problem\(s\)/);
   });
@@ -169,6 +179,12 @@ describe("renderPage", () => {
     assert.match(html, /<li class="row" id="lib" data-languages="kotlin java">/);
     assert.match(card, /<li class="lang lang-kotlin">Kotlin/);
     assert.equal(LANGUAGES.typescript, "TypeScript");
+  });
+
+  it("shows a package's version when it has one", () => {
+    const page = renderPage(validateApps({ apps: [library({ packages: [{ ...published[0], version: "1.4.0" }] })] }), { year: 2026 });
+    assert.match(page, /<code>org\.khorum\.oss\.demo:demo-core<\/code><span class="version">1\.4\.0<\/span><\/a>/);
+    assert.doesNotMatch(html, /class="version"/);
   });
 
   it("links each package to its registry", () => {

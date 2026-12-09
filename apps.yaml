@@ -18,6 +18,8 @@
 #                npm                   package name, such as @khorum-oss/leyline-core
 #                gradle-plugin-portal  plugin id
 #                github                owner/repo, for things used straight from the repository
+#              Each package can carry `version`, the latest release, in quotes ("1.4.0"). public-cicd's publish
+#              workflows set it after a release; editing it by hand works too.
 #
 # For a library, url is where people start: usually the repo.
 
