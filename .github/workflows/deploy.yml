@@ -2,7 +2,9 @@ name: deploy
 
 # Every push to main deploys khorum.org. Every push to a PR from a branch in this repository deploys stage
 # (stage.khorum.org), once the tests pass: stage shows the last PR pushed. A merge or close never deploys stage.
-# Until a job's Cloudflare secrets exist it skips its deploy with a notice instead of failing (README: one-time setup).
+# Cloudflare credentials come from the khorum-tech organization secrets CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID (stage uses STAGE_CLOUDFLARE_* instead where those exist). If they don't reach this
+# repository, a job skips its deploy with a notice instead of failing.
 
 on:
   push:
@@ -32,8 +34,7 @@ jobs:
       - run: npm run build
       - run: npm run build:stage
 
-  # Prod. Its Cloudflare token lives in the `Prod` environment, which only `main` may use (Settings → Environments),
-  # so no pull request's code ever runs with it.
+  # Prod: only pushes to main.
   deploy:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -55,7 +56,7 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Prod not set up yet::Add CLOUDFLARE_API_TOKEN (secret) and CLOUDFLARE_ACCOUNT_ID (secret or variable) to the Prod environment (README: one-time setup)."
+            echo "::notice title=Cloudflare secrets not visible::The organization secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID don't reach this repository; add khorum-website to their repository access."
           fi
       - if: steps.setup.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,8 +78,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
 
-  # Stage. Its own token lives in the `stage` environment (STAGE_CLOUDFLARE_*), which must allow PR branches.
-  # Fork PRs never get stage: GitHub gives them no secrets, and this job never runs their code with the token
+  # Stage. Fork PRs never get stage: GitHub gives them no secrets, and this job never runs their code with the token
   # (never switch to pull_request_target). Bots' PRs don't deploy either.
   stage:
     needs: test
@@ -96,14 +96,14 @@ jobs:
       - id: setup
         name: Check stage is set up
         env:
-          HAS_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN != '' }}
-          HAS_ACCOUNT: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID != '' || vars.STAGE_CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN != '' || secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID != '' || vars.STAGE_CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '' || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           if [ "$HAS_TOKEN" = "true" ] && [ "$HAS_ACCOUNT" = "true" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Stage not set up yet::Add STAGE_CLOUDFLARE_API_TOKEN (secret) and STAGE_CLOUDFLARE_ACCOUNT_ID (secret or variable) to the stage environment (README: one-time setup)."
+            echo "::notice title=Cloudflare secrets not visible::The organization secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID don't reach this repository; add khorum-website to their repository access."
           fi
       - if: steps.setup.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,5 +123,5 @@ jobs:
           ./node_modules/.bin/wrangler deploy --env stage
           echo "Stage is live at https://stage.khorum.org" >> "$GITHUB_STEP_SUMMARY"
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID || vars.STAGE_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID || vars.STAGE_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
