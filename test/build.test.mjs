@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { parse } from "yaml";
-import { escapeHtml, renderPage, validateApps } from "../scripts/build.mjs";
+import { escapeHtml, renderPage, renderTheatre, validateApps } from "../scripts/build.mjs";
 
 const live = (extra = {}) => ({
   id: "demo",
@@ -33,6 +33,7 @@ describe("validateApps", () => {
   it("needs the required fields", () => rejects([{ id: "x" }], /`name` is required/));
   it("rejects an unknown field", () => rejects([live({ homepage: "https://x.org" })], /unknown field `homepage`/));
   it("rejects a duplicate id", () => rejects([live(), live()], /used twice/));
+  it("rejects an id the page uses for its own anchors", () => rejects([live({ id: "apps" })], /taken by the page/));
   it("rejects a bad id", () => rejects([live({ id: "Bad Id" })], /lowercase/));
   it("rejects an unknown kind", () => rejects([live({ kind: "tool" })], /`kind` must be one of/));
   it("rejects an unknown status", () => rejects([live({ status: "beta" })], /`status` must be one of/));
@@ -106,5 +107,56 @@ describe("renderPage", () => {
     const stage = renderPage(apps, { channel: "stage", year: 2026 });
     assert.match(stage, /<meta name="robots" content="noindex, nofollow">/);
     assert.match(stage, /stage-banner/);
+  });
+
+  it("draws apps as panels and libraries as rows", () => {
+    assert.match(html, /<li class="panel" id="demo">/);
+    assert.match(html, /<li class="row" id="lib">/);
+    assert.match(html, /<li class="panel is-soon" id="soon">/);
+  });
+
+  it("links the header to each section that exists", () => {
+    assert.match(html, /<a href="#apps">Apps<\/a><a href="#libraries">Libraries<\/a>/);
+    assert.match(html, /<section id="apps"/);
+    const page = renderPage(validateApps({ apps: [live()] }), { year: 2026 });
+    assert.doesNotMatch(page, /href="#libraries"/);
+  });
+
+  it("counts the entries in the legend", () => {
+    assert.match(html, /2 apps<\/li>/);
+    assert.match(html, /1 library<\/li>/);
+  });
+
+  it("gives prod a canonical link and stage none", () => {
+    assert.match(html, /<link rel="canonical" href="https:\/\/khorum\.org\/">/);
+    assert.doesNotMatch(renderPage(apps, { channel: "stage", year: 2026 }), /rel="canonical"/);
+  });
+
+  it("uses no inline styles or scripts, which the CSP would block", () => {
+    assert.doesNotMatch(html, / style=|<style|<script/);
+  });
+});
+
+describe("renderTheatre", () => {
+  const entry = (i, extra = {}) => live({ id: `e${i}`, name: `Entry <${i}>`, ...extra });
+
+  it("marks one seat per entry, named and escaped", () => {
+    const svg = renderTheatre([entry(1), entry(2, { kind: "library" }), entry(3, { status: "coming-soon" })]);
+    assert.equal(svg.match(/<circle class="seat /g).length, 3);
+    assert.match(svg, /class="seat app"/);
+    assert.match(svg, /class="seat library"/);
+    assert.match(svg, /class="seat app soon"/);
+    assert.match(svg, /Entry &lt;1&gt;/);
+    assert.match(svg, /aria-hidden="true"/);
+  });
+
+  it("drops the names once they would collide", () => {
+    const svg = renderTheatre(Array.from({ length: 9 }, (_, i) => entry(i)));
+    assert.equal(svg.match(/<circle class="seat /g).length, 9);
+    assert.doesNotMatch(svg, /<text/);
+  });
+
+  it("draws a single entry without dividing by zero", () => {
+    assert.doesNotMatch(renderTheatre([entry(1)]), /NaN/);
   });
 });
