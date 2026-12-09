@@ -232,7 +232,7 @@ ${stage ? `  <meta name="robots" content="noindex, nofollow">\n` : `  <link rel=
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#66023c">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/fonts/marcellus-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/instrument-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>

@@ -1,12 +1,6 @@
-/* khorum.org. Two faces, both self-hosted (the CSP allows no third-party hosts): Marcellus for names and
-   headings, Instrument Sans for everything else. Colour: stone, ink and Tyrian purple, with verdigris for
-   libraries in the plan. */
-@font-face {
-  font-family: "Marcellus";
-  src: url("/fonts/marcellus-latin-400.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
+/* khorum.org. One typeface, self-hosted (the CSP allows no third-party hosts): Instrument Sans, semibold and
+   tightly spaced for names and headings, regular for everything else. Colour: stone, ink and Tyrian purple, with
+   verdigris for libraries in the plan. */
 @font-face {
   font-family: "Instrument Sans";
   src: url("/fonts/instrument-sans-latin-wght.woff2") format("woff2");
@@ -26,7 +20,6 @@
   --verdigris: #2f6f62;
   --on-purple: #fbf7fa;
   --on-purple-muted: #e6c9d8;
-  --display: "Marcellus", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --body: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-family: var(--body);
   font-size: 1.0625rem;
@@ -76,9 +69,9 @@ a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-ra
   gap: 12px;
   color: var(--text);
   text-decoration: none;
-  font-family: var(--display);
-  font-size: 1.5rem;
-  letter-spacing: 0.01em;
+  font-weight: 600;
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
 }
 .mark { display: block; }
 .mark-bg { fill: var(--purple); }
@@ -97,11 +90,10 @@ a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-ra
   padding-bottom: 88px;
 }
 .hero h1 {
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: clamp(2.3rem, 4.3vw, 3.5rem);
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: clamp(2.1rem, 4vw, 3.2rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 .lede { color: var(--muted); font-size: 1.15rem; max-width: 34em; margin-top: 22px; }
@@ -125,7 +117,7 @@ a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-ra
 /* Sections */
 main section { padding-bottom: 88px; scroll-margin-top: 24px; }
 .section-head { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
-h2 { font-family: var(--display); font-weight: 400; font-size: 2rem; line-height: 1.15; }
+h2 { font-weight: 600; font-size: 1.8rem; line-height: 1.15; letter-spacing: -0.025em; }
 .intro { color: var(--muted); }
 
 .badges { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -156,7 +148,7 @@ a.badge:hover { border-color: currentColor; color: var(--text); }
   scroll-margin-top: 24px;
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.panel h3 { font-family: var(--display); font-weight: 400; font-size: clamp(2.6rem, 6vw, 4.25rem); line-height: 1; }
+.panel h3 { font-weight: 600; font-size: clamp(2.5rem, 5.5vw, 4rem); line-height: 1; letter-spacing: -0.035em; }
 .panel .badge { border-color: rgb(255 255 255 / 0.35); color: var(--on-purple); }
 .panel a.badge:hover { border-color: #fff; color: #fff; }
 .panel .blurb { font-size: clamp(1.15rem, 1.9vw, 1.4rem); line-height: 1.4; max-width: 34em; margin-top: 24px; }
@@ -187,7 +179,7 @@ a.badge:hover { border-color: currentColor; color: var(--text); }
   border-bottom: 1px solid var(--rule);
   scroll-margin-top: 24px;
 }
-.row h3 { font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1.15; }
+.row h3 { font-weight: 600; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.025em; }
 .row .badges { margin-top: 10px; }
 .row .blurb { font-size: 1.1rem; max-width: 34em; padding-top: 5px; }
 .row .note { color: var(--muted); font-size: 0.95rem; margin-top: 6px; }
@@ -198,12 +190,12 @@ a.badge:hover { border-color: currentColor; color: var(--text); }
 /* Footer */
 footer { border-top: 1px solid var(--rule); }
 .foot { display: flex; align-items: center; gap: 16px 32px; flex-wrap: wrap; padding-top: 28px; padding-bottom: 44px; color: var(--muted); font-size: 0.95rem; }
-.foot .wordmark { font-size: 1.25rem; }
+.foot .wordmark { font-size: 1.2rem; }
 .foot .copy { margin-left: auto; }
 
 /* 404 */
 .missing { padding-top: 72px; padding-bottom: 120px; min-height: 60vh; }
-.missing h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2.3rem, 5vw, 3.5rem); line-height: 1.1; }
+.missing h1 { font-weight: 600; font-size: clamp(2.1rem, 4.5vw, 3.2rem); line-height: 1.08; letter-spacing: -0.03em; }
 .missing p { margin-top: 18px; font-size: 1.15rem; }
 
 @media (max-width: 860px) {
@@ -217,7 +209,7 @@ footer { border-top: 1px solid var(--rule); }
   .top nav { gap: 18px; }
   .seat-name { font-size: 18px; }
   .top { padding-top: 16px; padding-bottom: 16px; }
-  .wordmark { font-size: 1.3rem; gap: 9px; }
+  .wordmark { font-size: 1.25rem; gap: 9px; }
   .top nav a { font-size: 0.95rem; }
   .foot .copy { margin-left: 0; }
 }

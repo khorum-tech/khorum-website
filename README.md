@@ -8,8 +8,8 @@ HTML and CSS, no client-side JavaScript, hosted as a Cloudflare Worker with stat
 
 ## Look
 
-Two typefaces, both served from [`site/fonts`](site/fonts) under the SIL Open Font License (the CSP allows no
-third-party hosts): Marcellus for names and headings, Instrument Sans for the rest. Colours and layout live in
+One typeface, Instrument Sans, served from [`site/fonts`](site/fonts) under the SIL Open Font License (the CSP
+allows no third-party hosts): semibold for names and headings, regular for the rest. Colours and layout live in
 [`site/styles.css`](site/styles.css), with a dark scheme that follows the reader's system setting. The page markup
 comes from `renderPage` in [`scripts/build.mjs`](scripts/build.mjs); it can't use inline styles or scripts, which the
 CSP in [`site/_headers`](site/_headers) blocks.
