@@ -1,0 +1,101 @@
+# Everything khorum.org lists. Add an entry here; the build (scripts/build.mjs) checks every entry and fails on a
+# mistake, so a bad entry never reaches the site. List only what people can use today: a hosted app that is up, or
+# a library that is published.
+#
+#   id:        short, lowercase, unique (a-z, 0-9, -)
+#   name:      what the page shows
+#   kind:      app (a hosted app) or library (code or tooling you add to your own project)
+#   status:    live, or coming-soon (shown muted, with no link)
+#   blurb:     one sentence
+#   url:       https link to the app (required when live, left out when coming-soon). Never a -stage hostname.
+#   repo:      https link to the source (optional; leave out for a private repo)
+#   license:   SPDX id, such as MIT, Apache-2.0 or FSL-1.1-ALv2 (optional)
+#   note:      a short extra line, such as "Invite-only for now" (optional)
+#   languages: what it is written in or for, as a list. One or more of: kotlin, java, typescript, javascript,
+#              python, github-actions. New ones go in LANGUAGES in scripts/build.mjs. Visitors filter by these.
+#   packages:  where it is published, as a list of {registry, name}. A live library needs at least one.
+#                maven-central         group:artifact, such as org.khorum.oss.spektr:spektr-dsl
+#                npm                   package name, such as @khorum-oss/leyline-core
+#                gradle-plugin-portal  plugin id
+#                github                owner/repo, for things used straight from the repository
+#
+# For a library, url is where people start: usually the repo.
+
+apps:
+  - id: daidal
+    name: Daidal
+    kind: app
+    status: live
+    blurb: Architecture diagrams that stay true, with typed nodes, tags, views and linked C4 levels in a small format an AI can read and write.
+    url: https://daidal.khorum.org
+    repo: https://github.com/khorum-tech/daidal
+    license: FSL-1.1-ALv2
+    note: Invite-only for now. Self-hosting works on a Cloudflare account.
+    languages: [typescript]
+    packages:
+      - registry: npm
+        name: "@khorum/daidal-core"
+
+  - id: spektr
+    name: Spektr
+    kind: library
+    status: live
+    blurb: Mock the network calls your Kotlin and Java code makes, REST and SOAP alike.
+    url: https://github.com/khorum-tech/spektr
+    repo: https://github.com/khorum-tech/spektr
+    license: MIT
+    languages: [kotlin, java]
+    packages:
+      - registry: maven-central
+        name: org.khorum.oss.spektr:spektr-dsl
+
+  - id: konstellation
+    name: Konstellation
+    kind: library
+    status: live
+    blurb: Build type-safe DSLs in Kotlin.
+    url: https://github.com/khorum-tech/konstellation-dsl
+    repo: https://github.com/khorum-tech/konstellation-dsl
+    license: Apache-2.0
+    languages: [kotlin]
+    packages:
+      - registry: maven-central
+        name: org.khorum.oss.konstellation:konstellation-dsl
+
+  - id: leyline
+    name: Leyline
+    kind: library
+    status: live
+    blurb: Keep workflow knowledge out of the UI, in one declarative document that drives React, Svelte and plain DOM apps alike.
+    url: https://github.com/khorum-tech/leyline
+    repo: https://github.com/khorum-tech/leyline
+    license: Apache-2.0
+    languages: [typescript]
+    packages:
+      - registry: npm
+        name: "@khorum-oss/leyline-core"
+
+  - id: public-cicd
+    name: Public CI/CD
+    kind: library
+    status: live
+    blurb: Reusable GitHub Actions workflows for building, testing, releasing and publishing Gradle and frontend projects.
+    url: https://github.com/khorum-tech/public-cicd
+    repo: https://github.com/khorum-tech/public-cicd
+    license: Apache-2.0
+    languages: [github-actions]
+    packages:
+      - registry: github
+        name: khorum-tech/public-cicd
+
+  - id: khorum-ai-marketplace
+    name: Khorum AI Marketplace
+    kind: library
+    status: live
+    blurb: A curated marketplace of Claude Code plugins and skills.
+    url: https://github.com/khorum-tech/khorum-ai-marketplace
+    repo: https://github.com/khorum-tech/khorum-ai-marketplace
+    license: MIT
+    packages:
+      - registry: github
+        name: khorum-tech/khorum-ai-marketplace

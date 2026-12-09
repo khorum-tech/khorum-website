@@ -1,0 +1,143 @@
+name: deploy
+
+# Every push to main deploys khorum.org. Every push to a PR from a branch in this repository deploys stage
+# (stage.khorum.org), once the tests pass: stage shows the last PR pushed. A merge or close never deploys stage.
+# Cloudflare credentials come from the khorum-tech organization secrets CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID (stage uses STAGE_CLOUDFLARE_* instead where those exist). If they don't reach this
+# repository, a job skips its deploy with a notice instead of failing.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Put any branch of this repository on stage by hand: Actions → deploy → Run workflow.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # The build checks apps.yaml too, so a broken entry fails here before it can deploy.
+      - run: npm run build
+      - run: npm run build:stage
+
+  # Prod: only pushes to main.
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: Prod
+      url: https://khorum.org
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - id: setup
+        name: Check prod is set up
+        # Each flag is true or false only; no value reaches the log.
+        env:
+          HAS_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            flag="HAS_$name"
+            [ "${!flag}" = "true" ] || missing="$missing $name"
+          done
+          if [ -z "$missing" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Cloudflare secrets not visible::Not visible to this repository:$missing. Add khorum-website to those organization secrets' repository access, or create them."
+          fi
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      # No install scripts where a Cloudflare token is about: a dependency can't run code before wrangler does.
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm ci --ignore-scripts
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm run build
+      - if: steps.setup.outputs.ready == 'true'
+        run: ./node_modules/.bin/wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Stage. Fork PRs never get stage: GitHub gives them no secrets, and this job never runs their code with the token
+  # (never switch to pull_request_target). Bots' PRs don't deploy either.
+  stage:
+    needs: test
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: stage
+      url: https://stage.khorum.org
+    concurrency:
+      group: stage
+      cancel-in-progress: false
+    steps:
+      - id: setup
+        name: Check stage is set up
+        # Each flag is true or false only; no value reaches the log. The run's summary lists which names it sees.
+        env:
+          HAS_STAGE_CLOUDFLARE_API_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN != '' }}
+          HAS_STAGE_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID != '' || vars.STAGE_CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' || vars.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          seen=""; missing=""
+          for name in STAGE_CLOUDFLARE_API_TOKEN STAGE_CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            flag="HAS_$name"
+            if [ "${!flag}" = "true" ]; then seen="$seen $name"; else missing="$missing $name"; fi
+          done
+          echo "Cloudflare names visible:${seen:- none}. Not visible:${missing:- none}." >> "$GITHUB_STEP_SUMMARY"
+          if { [ "$HAS_STAGE_CLOUDFLARE_API_TOKEN" = "true" ] || [ "$HAS_CLOUDFLARE_API_TOKEN" = "true" ]; } &&
+             { [ "$HAS_STAGE_CLOUDFLARE_ACCOUNT_ID" = "true" ] || [ "$HAS_CLOUDFLARE_ACCOUNT_ID" = "true" ]; }; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Cloudflare secrets not visible::Visible:${seen:- none}. Not visible:${missing:- none}. Stage needs a token and an account ID (STAGE_ or plain); add khorum-website to those organization secrets' repository access, or create them."
+          fi
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm ci --ignore-scripts
+      - if: steps.setup.outputs.ready == 'true'
+        run: npm run build:stage
+      - if: steps.setup.outputs.ready == 'true'
+        run: |
+          ./node_modules/.bin/wrangler deploy --env stage
+          echo "Stage is live at https://stage.khorum.org" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGE_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGE_CLOUDFLARE_ACCOUNT_ID || vars.STAGE_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}

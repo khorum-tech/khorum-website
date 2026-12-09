@@ -1,0 +1,19 @@
+{
+  "name": "khorum-website",
+  "private": true,
+  "type": "module",
+  "description": "khorum.org: the list of Khorum apps and libraries, built from apps.yaml",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:stage": "SITE_CHANNEL=stage node scripts/build.mjs",
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "dev": "npm run build && wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0",
+    "yaml": "^2.8.0"
+  }
+}
