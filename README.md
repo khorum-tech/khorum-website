@@ -30,9 +30,12 @@ Stage shows the last PR pushed. Fork PRs never deploy. See [`.github/workflows/d
 
 ## One-time setup
 
-1. **Cloudflare API token.** In the Cloudflare dashboard, create a token from the *Edit Cloudflare Workers* template,
-   limited to the account and the `khorum.org` zone. One token can serve both, or make one per environment.
-2. **GitHub environments** (Settings → Environments):
+1. **Cloudflare API token.** A token you already use for Daidal works: this site needs only *Workers Scripts: Edit*
+   and *Zone → Workers Routes: Edit* on the `khorum.org` zone. GitHub can't read secrets from another repository's
+   environments, so paste the token here, or set it once as an organization secret (Organization settings → Secrets
+   and variables → Actions) shared with this repository, under the same names. Otherwise create one from the
+   *Edit Cloudflare Workers* template, limited to the account and the `khorum.org` zone.
+2. **GitHub environments** (Settings → Environments), unless the names below come from organization secrets:
    - `Prod`: deployment branches limited to `main`. Secret `CLOUDFLARE_API_TOKEN`; `CLOUDFLARE_ACCOUNT_ID` as a
      secret or variable.
    - `stage`: allow all branches. Secret `STAGE_CLOUDFLARE_API_TOKEN`; `STAGE_CLOUDFLARE_ACCOUNT_ID` as a secret or

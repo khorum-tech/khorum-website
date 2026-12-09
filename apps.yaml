@@ -24,13 +24,6 @@ apps:
     license: FSL-1.1-ALv2
     note: Invite-only for now. Self-hosting works on a Cloudflare account.
 
-  - id: storybild
-    name: Storybild
-    kind: app
-    status: live
-    blurb: A workspace for building story worlds, keeping a universe's characters, places and timelines together on one canvas.
-    url: https://storybild.khorum.org
-
   - id: spektr
     name: Spektr
     kind: library
