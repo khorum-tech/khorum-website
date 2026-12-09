@@ -5,6 +5,10 @@ name: deploy
 # Cloudflare credentials come from the khorum-tech organization secrets CLOUDFLARE_API_TOKEN and
 # CLOUDFLARE_ACCOUNT_ID (stage uses STAGE_CLOUDFLARE_* instead where those exist). If they don't reach this
 # repository, a job skips its deploy with a notice instead of failing.
+#
+# A push to main that is one commit changing only apps.yaml (public-cicd setting a released version, or a quick
+# hand edit) skips the test job and deploys straight away: the deploy's own build still checks apps.yaml, so a bad
+# entry fails there instead of reaching the site.
 
 on:
   push:
@@ -19,6 +23,10 @@ permissions:
 
 jobs:
   test:
+    if: >-
+      !(github.event_name == 'push' && !github.event.commits[1] &&
+      join(github.event.head_commit.modified, ',') == 'apps.yaml' &&
+      join(github.event.head_commit.added, ',') == '' && join(github.event.head_commit.removed, ',') == '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,7 +45,10 @@ jobs:
   # Prod: only pushes to main.
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Runs after the tests pass, or without them when the test job skipped itself for an apps.yaml-only push.
+    if: >-
+      !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: Prod

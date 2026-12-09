@@ -19,6 +19,8 @@ const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Ids the page uses for its own anchors; an entry with one would break the in-page links. */
 const RESERVED_IDS = ["main", "apps", "libraries", "apps-title", "libraries-title"];
 const SPDX = /^[A-Za-z0-9.+-]+$/;
+/** A released version, such as 1.4.0 or 2.0.0-rc.1. public-cicd sets it after each publish. */
+const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 const TEXT_FIELDS = ["id", "name", "kind", "status", "blurb", "url", "repo", "license", "note"];
 const FIELDS = [...TEXT_FIELDS, "languages", "packages"];
 
@@ -136,6 +138,9 @@ export function validateApps(data) {
           } else if (typeof pkg.name !== "string" || !registry.name.test(pkg.name)) {
             problems.push(`${at}: packages[${j}] \`name\` must be ${registry.hint} for ${pkg.registry}`);
           }
+          if (pkg?.version !== undefined && !(typeof pkg.version === "string" && VERSION.test(pkg.version))) {
+            problems.push(`${at}: packages[${j}] \`version\` must be a released version such as "1.4.0", in quotes`);
+          }
         });
       }
     }
@@ -190,7 +195,8 @@ function parts(app) {
   const packages = (app.packages ?? [])
     .map((pkg) => {
       const registry = REGISTRIES[pkg.registry];
-      return `<a class="package" href="${escapeHtml(registry.url(pkg.name))}"><span class="registry">${registry.label}</span><code>${escapeHtml(pkg.name)}</code></a>`;
+      const version = pkg.version ? `<span class="version">${escapeHtml(pkg.version)}</span>` : "";
+      return `<a class="package" href="${escapeHtml(registry.url(pkg.name))}"><span class="registry">${registry.label}</span><code>${escapeHtml(pkg.name)}</code>${version}</a>`;
     })
     .join("");
   const data = ` data-languages="${languages.join(" ")}"`;

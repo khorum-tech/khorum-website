@@ -150,6 +150,8 @@ h2 { font-weight: 600; font-size: 1.8rem; line-height: 1.15; letter-spacing: -0.
 .package .registry { font-weight: 600; white-space: nowrap; }
 .package code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.85rem; color: var(--text); overflow-wrap: anywhere; }
 .package:hover code { text-decoration: underline; }
+.package .version { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.8rem; white-space: nowrap; }
+.package .version::before { content: "v"; }
 
 /* Language filter */
 .filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
