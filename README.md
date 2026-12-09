@@ -1,18 +1,31 @@
 # khorum-website
 
-[khorum.org](https://khorum.org): one page that lists Khorum's apps and open source libraries.
+[khorum.org](https://khorum.org): one page that lists Khorum's hosted apps and published libraries, open source and
+source-available.
 
 The list lives in [`apps.yaml`](apps.yaml). Adding an entry there is the whole job: the build draws an app as a
-panel and a library as a row of the index, and marks a seat for it in the theatre plan at the top of the page. Plain
-HTML and CSS, no client-side JavaScript, hosted as a Cloudflare Worker with static assets.
+panel and a library as a row of the index, and marks a seat for it in the theatre at the top of the page. The page
+is plain HTML and CSS with one small script, hosted as a Cloudflare Worker with static assets.
+
+## What belongs on the list
+
+Only what people can use today: a hosted app that is up, or a library that is published. The build enforces the
+second part, since a live library needs a `packages` entry naming where it is published (Maven Central, npm, the
+Gradle Plugin Portal, or GitHub for things used straight from the repository). Each entry also says what it is
+written in or for under `languages`; visitors filter the library index by those.
 
 ## Look
 
 One typeface, Instrument Sans, served from [`site/fonts`](site/fonts) under the SIL Open Font License (the CSP
 allows no third-party hosts): semibold for names and headings, regular for the rest. Colours and layout live in
 [`site/styles.css`](site/styles.css), with a dark scheme that follows the reader's system setting. The page markup
-comes from `renderPage` in [`scripts/build.mjs`](scripts/build.mjs); it can't use inline styles or scripts, which the
-CSP in [`site/_headers`](site/_headers) blocks.
+comes from `renderPage` in [`scripts/build.mjs`](scripts/build.mjs); it can't use inline styles or inline scripts,
+which the CSP in [`site/_headers`](site/_headers) blocks.
+
+[`site/theatre.js`](site/theatre.js) is the only script, with no dependencies. It lifts the flat theatre plan into a
+3D theatre that turns slowly and follows the pointer, lights up a seat and its entry together, and makes the language
+buttons work. With the script blocked the page still shows the flat plan and the whole list, and with reduced motion
+requested the theatre stands still.
 
 ## Add or change an entry
 
@@ -25,7 +38,7 @@ npm run dev     # builds dist/ and serves it at http://localhost:8787
 ```
 
 The build refuses a broken entry: a missing field, a link that isn't `https://`, a `-stage` hostname, a live entry
-with no link, or a coming-soon entry with one. Coming-soon entries show greyed out, with no link.
+with no link, a coming-soon entry with one, an unknown language, or a live library with no package. Coming-soon entries show greyed out, with no link.
 
 ## How it deploys
 

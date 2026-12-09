@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { parse } from "yaml";
-import { escapeHtml, renderPage, renderTheatre, validateApps } from "../scripts/build.mjs";
+import { LANGUAGES, REGISTRIES, escapeHtml, renderPage, renderTheatre, validateApps } from "../scripts/build.mjs";
+
+const published = [{ registry: "maven-central", name: "org.khorum.oss.demo:demo-core" }];
+const library = (extra = {}) => live({ id: "lib", name: "Lib", kind: "library", url: "https://github.com/khorum-tech/lib", packages: published, ...extra });
 
 const live = (extra = {}) => ({
   id: "demo",
@@ -23,8 +26,8 @@ describe("apps.yaml", () => {
 
 describe("validateApps", () => {
   it("accepts a live app and a coming-soon one", () => {
-    const apps = validateApps({ apps: [live(), { id: "next", name: "Next", kind: "library", status: "coming-soon", blurb: "Soon." }] });
-    assert.equal(apps.length, 2);
+    const apps = validateApps({ apps: [live(), { id: "next", name: "Next", kind: "library", status: "coming-soon", blurb: "Soon." }, library()] });
+    assert.equal(apps.length, 3);
   });
 
   const rejects = (apps, pattern) => assert.throws(() => validateApps({ apps }), pattern);
@@ -46,6 +49,20 @@ describe("validateApps", () => {
     rejects([live({ url: "https://demo-stage.khorum.org" })], /stage hostname/);
     rejects([live({ url: "https://stage.khorum.org" })], /stage hostname/);
   });
+  it("keeps an unpublished library off the list", () => rejects([library({ packages: undefined })], /needs a `packages` entry/));
+  it("rejects an unknown language", () => rejects([live({ languages: ["cobol"] })], /unknown language `cobol`/));
+  it("rejects languages that aren't a list", () => rejects([live({ languages: "kotlin" })], /must be a list/));
+  it("rejects an unknown registry", () => rejects([library({ packages: [{ registry: "cpan", name: "x" }] })], /needs a `registry`/));
+  it("rejects a package name that doesn't fit its registry", () => {
+    rejects([library({ packages: [{ registry: "maven-central", name: "spektr-dsl" }] })], /group:artifact/);
+    rejects([library({ packages: [{ registry: "npm", name: "Not A Package" }] })], /a package name/);
+    rejects([library({ packages: [{ registry: "github", name: "khorum-tech" }] })], /owner\/repo/);
+  });
+  it("accepts a name on every registry", () => {
+    const names = { "maven-central": "org.khorum:x", npm: "@khorum/x", "gradle-plugin-portal": "org.khorum.x", github: "khorum-tech/x" };
+    assert.deepEqual(Object.keys(names).sort(), Object.keys(REGISTRIES).sort());
+    for (const [registry, name] of Object.entries(names)) validateApps({ apps: [library({ packages: [{ registry, name }] })] });
+  });
   it("names every problem at once", () => {
     assert.throws(() => validateApps({ apps: [live({ kind: "x", status: "y" })] }), /2 problem\(s\)/);
   });
@@ -55,7 +72,8 @@ describe("renderPage", () => {
   const apps = validateApps({
     apps: [
       live({ repo: "https://github.com/khorum-tech/demo", license: "MIT", note: "Invite-only" }),
-      { id: "lib", name: "Lib", kind: "library", status: "live", blurb: "A lib.", url: "https://github.com/khorum-tech/lib", repo: "https://github.com/khorum-tech/lib" },
+      library({ blurb: "A lib.", repo: "https://github.com/khorum-tech/lib", languages: ["kotlin", "java"] }),
+      library({ id: "ts", name: "Ts", languages: ["typescript"], packages: [{ registry: "npm", name: "@khorum/ts" }] }),
       { id: "soon", name: "Soon", kind: "app", status: "coming-soon", blurb: "Later." },
     ],
   });
@@ -65,8 +83,8 @@ describe("renderPage", () => {
     const appsAt = html.indexOf('id="apps-title"');
     const libsAt = html.indexOf('id="libraries-title"');
     assert.ok(appsAt > 0 && libsAt > appsAt);
-    assert.ok(html.indexOf('id="demo"') > appsAt && html.indexOf('id="demo"') < libsAt);
-    assert.ok(html.indexOf('id="lib"') > libsAt);
+    assert.ok(html.indexOf('" id="demo"') > appsAt && html.indexOf('" id="demo"') < libsAt);
+    assert.ok(html.indexOf('" id="lib"') > libsAt);
   });
 
   it("links live apps and their source", () => {
@@ -77,16 +95,16 @@ describe("renderPage", () => {
   });
 
   it("shows one GitHub link when a library's url is its repo", () => {
-    const card = html.slice(html.indexOf('id="lib"'), html.indexOf("</li>", html.indexOf('id="lib"')));
+    const card = html.slice(html.indexOf('" id="lib"'), html.indexOf("\n        </li>", html.indexOf('" id="lib"')));
     assert.match(card, /View on GitHub/);
     assert.doesNotMatch(card, />Source</);
   });
 
   it("marks coming-soon entries and gives them no link", () => {
-    const card = html.slice(html.indexOf('id="soon"'), html.indexOf("</li>", html.indexOf('id="soon"')));
+    const card = html.slice(html.indexOf('" id="soon"'), html.indexOf("\n        </li>", html.indexOf('" id="soon"')));
     assert.match(card, /Coming soon/);
     assert.doesNotMatch(card, /<a /);
-    assert.ok(html.indexOf('id="soon"') > html.indexOf('id="demo"'), "live entries come first");
+    assert.ok(html.indexOf('" id="soon"') > html.indexOf('" id="demo"'), "live entries come first");
   });
 
   it("escapes text from apps.yaml", () => {
@@ -110,9 +128,9 @@ describe("renderPage", () => {
   });
 
   it("draws apps as panels and libraries as rows", () => {
-    assert.match(html, /<li class="panel" id="demo">/);
-    assert.match(html, /<li class="row" id="lib">/);
-    assert.match(html, /<li class="panel is-soon" id="soon">/);
+    assert.match(html, /<li class="panel" id="demo" data-languages="">/);
+    assert.match(html, /<li class="row" id="lib" data-languages="kotlin java">/);
+    assert.match(html, /<li class="panel is-soon" id="soon" data-languages="">/);
   });
 
   it("links the header to each section that exists", () => {
@@ -124,7 +142,7 @@ describe("renderPage", () => {
 
   it("counts the entries in the legend", () => {
     assert.match(html, /2 apps<\/li>/);
-    assert.match(html, /1 library<\/li>/);
+    assert.match(html, /2 libraries<\/li>/);
   });
 
   it("gives prod a canonical link and stage none", () => {
@@ -133,7 +151,27 @@ describe("renderPage", () => {
   });
 
   it("uses no inline styles or scripts, which the CSP would block", () => {
-    assert.doesNotMatch(html, / style=|<style|<script/);
+    assert.doesNotMatch(html, / style=|<style|<script(?! src="\/theatre\.js" defer><\/script>)| on[a-z]+="/);
+  });
+
+  it("names each entry's languages", () => {
+    const card = html.slice(html.indexOf('" id="lib"'), html.indexOf("\n        </li>", html.indexOf('" id="lib"')));
+    assert.match(html, /<li class="row" id="lib" data-languages="kotlin java">/);
+    assert.match(card, /<li class="lang lang-kotlin">Kotlin/);
+    assert.equal(LANGUAGES.typescript, "TypeScript");
+  });
+
+  it("links each package to its registry", () => {
+    assert.match(html, /href="https:\/\/central\.sonatype\.com\/artifact\/org\.khorum\.oss\.demo\/demo-core"/);
+    assert.match(html, /href="https:\/\/www\.npmjs\.com\/package\/@khorum\/ts"/);
+  });
+
+  it("offers a language filter when the libraries span languages, hidden until the script runs", () => {
+    assert.match(html, /<div class="filter" role="group" aria-label="Show libraries for" hidden>/);
+    assert.match(html, /data-language="" aria-pressed="true">All</);
+    assert.match(html, /data-language="typescript" aria-pressed="false">TypeScript</);
+    const one = renderPage(validateApps({ apps: [library({ languages: ["kotlin"] })] }), { year: 2026 });
+    assert.doesNotMatch(one, /class="filter"/);
   });
 });
 
@@ -148,6 +186,7 @@ describe("renderTheatre", () => {
     assert.match(svg, /class="seat app soon"/);
     assert.match(svg, /Entry &lt;1&gt;/);
     assert.match(svg, /aria-hidden="true"/);
+    assert.match(svg, /<g class="seat-at" data-id="e1" data-deg="160" data-tier="0" data-languages="">/);
   });
 
   it("drops the names once they would collide", () => {

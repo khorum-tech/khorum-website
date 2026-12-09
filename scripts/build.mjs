@@ -19,7 +19,46 @@ const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Ids the page uses for its own anchors; an entry with one would break the in-page links. */
 const RESERVED_IDS = ["main", "apps", "libraries", "apps-title", "libraries-title"];
 const SPDX = /^[A-Za-z0-9.+-]+$/;
-const FIELDS = ["id", "name", "kind", "status", "blurb", "url", "repo", "license", "note"];
+const TEXT_FIELDS = ["id", "name", "kind", "status", "blurb", "url", "repo", "license", "note"];
+const FIELDS = [...TEXT_FIELDS, "languages", "packages"];
+
+/** What an entry can be written in or for: the key goes in apps.yaml, the label on the page. */
+export const LANGUAGES = {
+  kotlin: "Kotlin",
+  java: "Java",
+  typescript: "TypeScript",
+  javascript: "JavaScript",
+  python: "Python",
+  "github-actions": "GitHub Actions",
+};
+
+/** Where an entry can be published: how its name must look, and the page that proves it is there. */
+export const REGISTRIES = {
+  "maven-central": {
+    label: "Maven Central",
+    name: /^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$/,
+    hint: "group:artifact",
+    url: (name) => `https://central.sonatype.com/artifact/${name.replace(":", "/")}`,
+  },
+  npm: {
+    label: "npm",
+    name: /^(@[a-z0-9-][a-z0-9-._]*\/)?[a-z0-9-][a-z0-9-._]*$/,
+    hint: "a package name",
+    url: (name) => `https://www.npmjs.com/package/${name}`,
+  },
+  "gradle-plugin-portal": {
+    label: "Gradle Plugin Portal",
+    name: /^[A-Za-z0-9_.-]+$/,
+    hint: "a plugin id",
+    url: (name) => `https://plugins.gradle.org/plugin/${name}`,
+  },
+  github: {
+    label: "GitHub",
+    name: /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/,
+    hint: "owner/repo",
+    url: (name) => `https://github.com/${name}`,
+  },
+};
 
 /** An https URL whose host isn't a stage twin (the site lists prod only). Returns a reason, or "" when fine. */
 function checkUrl(value) {
@@ -55,7 +94,7 @@ export function validateApps(data) {
     for (const key of Object.keys(app)) {
       if (!FIELDS.includes(key)) problems.push(`${at}: unknown field \`${key}\``);
     }
-    for (const key of FIELDS) {
+    for (const key of TEXT_FIELDS) {
       if (app[key] !== undefined && typeof app[key] !== "string") problems.push(`${at}: \`${key}\` must be text`);
     }
     for (const key of ["id", "name", "kind", "status", "blurb"]) {
@@ -76,6 +115,32 @@ export function validateApps(data) {
         const reason = checkUrl(app[key]);
         if (reason) problems.push(`${at}: \`${key}\` ${reason}`);
       }
+    }
+    if (app.languages !== undefined) {
+      if (!Array.isArray(app.languages)) problems.push(`${at}: \`languages\` must be a list`);
+      else {
+        for (const language of app.languages) {
+          if (!Object.hasOwn(LANGUAGES, language)) {
+            problems.push(`${at}: unknown language \`${language}\`; use one of ${Object.keys(LANGUAGES).join(", ")}`);
+          }
+        }
+      }
+    }
+    if (app.packages !== undefined) {
+      if (!Array.isArray(app.packages)) problems.push(`${at}: \`packages\` must be a list`);
+      else {
+        app.packages.forEach((pkg, j) => {
+          const registry = Object.hasOwn(REGISTRIES, pkg?.registry) ? REGISTRIES[pkg.registry] : null;
+          if (!registry) {
+            problems.push(`${at}: packages[${j}] needs a \`registry\`, one of ${Object.keys(REGISTRIES).join(", ")}`);
+          } else if (typeof pkg.name !== "string" || !registry.name.test(pkg.name)) {
+            problems.push(`${at}: packages[${j}] \`name\` must be ${registry.hint} for ${pkg.registry}`);
+          }
+        });
+      }
+    }
+    if (app.kind === "library" && app.status === "live" && !(Array.isArray(app.packages) && app.packages.length)) {
+      problems.push(`${at}: a live library needs a \`packages\` entry; list it once it is published`);
     }
     if (typeof app.license === "string" && !SPDX.test(app.license)) {
       problems.push(`${at}: \`license\` should be an SPDX id such as MIT or Apache-2.0`);
@@ -118,43 +183,63 @@ function parts(app) {
     live ? "" : `<span class="badge soon">Coming soon</span>`,
     app.license ? `<a class="badge" href="${LICENSE_URL(app.license)}">${escapeHtml(app.license)}</a>` : "",
   ].join("");
-  return { live, links, badges };
+  const languages = app.languages ?? [];
+  const langs = languages.length
+    ? `<ul class="langs" aria-label="Languages">${languages.map((l) => `<li class="lang lang-${l}">${LANGUAGES[l]}</li>`).join("")}</ul>`
+    : "";
+  const packages = (app.packages ?? [])
+    .map((pkg) => {
+      const registry = REGISTRIES[pkg.registry];
+      return `<a class="package" href="${escapeHtml(registry.url(pkg.name))}"><span class="registry">${registry.label}</span><code>${escapeHtml(pkg.name)}</code></a>`;
+    })
+    .join("");
+  const data = ` data-languages="${languages.join(" ")}"`;
+  return { live, links, badges, langs, packages: packages ? `<p class="packages">${packages}</p>` : "", data };
 }
 
 /** A hosted app: a full panel, the loudest thing on the page. */
 function panel(app) {
-  const { live, links, badges } = parts(app);
-  return `        <li class="panel${live ? "" : " is-soon"}" id="${escapeHtml(app.id)}">
+  const { live, links, badges, langs, packages, data } = parts(app);
+  return `        <li class="panel${live ? "" : " is-soon"}" id="${escapeHtml(app.id)}"${data}>
           <div class="panel-head">
             <h3>${escapeHtml(app.name)}</h3>
-            <div class="badges">${badges}</div>
+            <div class="badges">${langs}${badges}</div>
           </div>
           <p class="blurb">${escapeHtml(app.blurb)}</p>
-${app.note ? `          <p class="note">${escapeHtml(app.note)}</p>\n` : ""}${links.length ? `          <p class="links">${links.join("")}</p>\n` : ""}        </li>`;
+${app.note ? `          <p class="note">${escapeHtml(app.note)}</p>\n` : ""}${packages ? `          ${packages}\n` : ""}${links.length ? `          <p class="links">${links.join("")}</p>\n` : ""}        </li>`;
 }
 
 /** A library: one row of the index (name and license, what it does, where to get it). */
 function row(app) {
-  const { live, links, badges } = parts(app);
-  return `        <li class="row${live ? "" : " is-soon"}" id="${escapeHtml(app.id)}">
+  const { live, links, badges, langs, packages, data } = parts(app);
+  return `        <li class="row${live ? "" : " is-soon"}" id="${escapeHtml(app.id)}"${data}>
           <div class="row-name">
             <h3>${escapeHtml(app.name)}</h3>
-            <div class="badges">${badges}</div>
+            <div class="badges">${langs}${badges}</div>
           </div>
           <div class="row-body">
             <p class="blurb">${escapeHtml(app.blurb)}</p>
-${app.note ? `            <p class="note">${escapeHtml(app.note)}</p>\n` : ""}          </div>
+${app.note ? `            <p class="note">${escapeHtml(app.note)}</p>\n` : ""}${packages ? `            ${packages}\n` : ""}          </div>
 ${links.length ? `          <p class="links">${links.join("")}</p>\n` : ""}        </li>`;
 }
 
-function section(id, title, intro, apps, listClass, draw) {
+/** Buttons that narrow the library index to one language. Hidden until theatre.js, which makes them work, runs. */
+function filter(apps) {
+  const present = Object.keys(LANGUAGES).filter((l) => apps.some((a) => a.languages?.includes(l)));
+  if (present.length < 2) return "";
+  const chip = (key, label, on) =>
+    `<button type="button" class="chip" data-language="${key}" aria-pressed="${on}">${label}</button>`;
+  return `      <div class="filter" role="group" aria-label="Show libraries for" hidden>${chip("", "All", true)}${present.map((l) => chip(l, LANGUAGES[l], false)).join("")}</div>\n`;
+}
+
+function section(id, title, intro, apps, listClass, draw, extra = "") {
   if (!apps.length) return "";
   return `    <section id="${id}" aria-labelledby="${id}-title">
       <div class="section-head">
         <h2 id="${id}-title">${title}</h2>
         <p class="intro">${intro}</p>
       </div>
-      <ul class="${listClass}">
+${extra}      <ul class="${listClass}">
 ${apps.map(draw).join("\n")}
       </ul>
     </section>`;
@@ -177,7 +262,8 @@ export function renderTheatre(entries) {
   const tiers = [70, 100, 130, 160, 190, 220];
   const outer = tiers.at(-1);
   const arcs = tiers.map((r) => `<path d="M${-r} 0A${r} ${r} 0 0 1 ${r} 0"/>`).join("");
-  const aisles = [36, 72, 108, 144]
+  const aisleAngles = [36, 72, 108, 144];
+  const aisles = aisleAngles
     .map((deg) => {
       const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
       return `<path d="M${round(tiers[0] * c)} ${round(-tiers[0] * s)}L${round(outer * c)} ${round(-outer * s)}"/>`;
@@ -186,16 +272,18 @@ export function renderTheatre(entries) {
   const labelled = entries.length <= LABEL_LIMIT;
   const seats = entries
     .map((app, i) => {
-      const deg = entries.length === 1 ? 90 : 160 - (i * 140) / (entries.length - 1);
-      const r = app.kind === "app" ? tiers[1] : tiers[3 + (i % 2)];
+      const deg = entries.length === 1 ? 90 : round(160 - (i * 140) / (entries.length - 1));
+      const tier = app.kind === "app" ? 0 : i % 2 ? 2 : 4;
+      const r = tiers[tier];
       const [x, y] = [round(r * Math.cos((deg * Math.PI) / 180)), round(-r * Math.sin((deg * Math.PI) / 180))];
       const kind = `${app.kind}${app.status === "live" ? "" : " soon"}`;
-      const dot = `<circle class="seat ${kind}" cx="${x}" cy="${y}" r="${app.kind === "app" ? 9 : 7}"/>`;
-      if (!labelled) return dot;
-      return `${dot}<text class="seat-name ${kind}" x="${x}" y="${round(y - 16)}" text-anchor="middle">${escapeHtml(app.name)}</text>`;
+      const label = labelled
+        ? `<text class="seat-name ${kind}" x="${x}" y="${round(y - 16)}" text-anchor="middle">${escapeHtml(app.name)}</text>`
+        : "";
+      return `<g class="seat-at" data-id="${escapeHtml(app.id)}" data-deg="${deg}" data-tier="${tier}" data-languages="${(app.languages ?? []).join(" ")}"><circle class="seat ${kind}" cx="${x}" cy="${y}" r="${app.kind === "app" ? 9 : 7}"/>${label}</g>`;
     })
     .join("");
-  return `<svg class="theatre" viewBox="-290 -236 580 276" aria-hidden="true" focusable="false">
+  return `<svg class="theatre" viewBox="-290 -236 580 276" aria-hidden="true" focusable="false" data-tiers="${tiers.join(",")}" data-aisles="${aisleAngles.join(",")}">
         <g class="plan" fill="none">${arcs}${aisles}<circle r="42"/><path d="M-96 16h192v16h-192z"/></g>
         ${seats}
       </svg>`;
@@ -206,8 +294,8 @@ export function renderPage(apps, { channel = "prod", year = new Date().getUTCFul
   const stage = channel === "stage";
   const hosted = ordered(apps.filter((a) => a.kind === "app"));
   const libraries = ordered(apps.filter((a) => a.kind === "library"));
-  const title = "Khorum: apps and open source libraries";
-  const description = "Hosted apps and open source libraries from Khorum, each with its license and source.";
+  const title = "Khorum: apps and libraries for people who build software";
+  const description = "Hosted apps and published libraries from Khorum, open source and source-available, each with its license.";
   const nav = [
     hosted.length ? `<a href="#apps">Apps</a>` : "",
     libraries.length ? `<a href="#libraries">Libraries</a>` : "",
@@ -234,6 +322,7 @@ ${stage ? `  <meta name="robots" content="noindex, nofollow">\n` : `  <link rel=
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/instrument-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
+  <script src="/theatre.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the list</a>
@@ -243,8 +332,8 @@ ${stage ? `  <div class="stage-banner" role="note">Stage: a preview of the next 
   </header>
   <div class="hero wrap">
     <div class="hero-text">
-      <h1>Apps and open source libraries for people who build software.</h1>
-      <p class="lede">Hosted apps to open in a browser, and libraries to add to your own build. Each entry names its license and links its source where the source is public.</p>
+      <h1>Apps and libraries for people who build software.</h1>
+      <p class="lede">Hosted apps to open in a browser, and published libraries to add to your own build. Some are open source and some are source-available, so each entry names its license.</p>
     </div>
     <div class="hero-plan">
       ${renderTheatre([...hosted, ...libraries])}
@@ -254,7 +343,7 @@ ${stage ? `  <div class="stage-banner" role="note">Stage: a preview of the next 
   <main id="main" class="wrap">
 ${[
   section("apps", "Apps", "Hosted by Khorum. Open one in a browser.", hosted, "panels", panel),
-  section("libraries", "Libraries", "Open source. Add one to your build, or read the code.", libraries, "rows", row),
+  section("libraries", "Libraries", "Published and ready to add to your build.", libraries, "rows", row, filter(libraries)),
 ]
   .filter(Boolean)
   .join("\n")}
