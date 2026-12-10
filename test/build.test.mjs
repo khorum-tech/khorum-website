@@ -34,6 +34,8 @@ describe("validateApps", () => {
 
   it("needs a list", () => assert.throws(() => validateApps({}), /non-empty list/));
   it("needs the required fields", () => rejects([{ id: "x" }], /`name` is required/));
+  it("rejects a hidden flag that is not true or false", () => rejects([live({ hidden: "yes" })], /`hidden` must be true or false/));
+  it("needs at least one entry shown", () => rejects([live({ hidden: true })], /every entry is hidden/));
   it("rejects an unknown field", () => rejects([live({ homepage: "https://x.org" })], /unknown field `homepage`/));
   it("rejects a duplicate id", () => rejects([live(), live()], /used twice/));
   it("rejects an id the page uses for its own anchors", () => rejects([live({ id: "apps" })], /taken by the page/));
@@ -79,6 +81,21 @@ describe("validateApps", () => {
 });
 
 describe("renderPage", () => {
+  it("leaves a hidden entry off the page entirely", () => {
+    const html = renderPage([live({ hidden: true, license: "FSL-1.1-ALv2" }), library({ license: "MIT" })], { year: 2026 });
+    assert.ok(!html.includes("Demo"));
+    assert.ok(!html.includes("demo.khorum.org"));
+    assert.ok(!html.includes('href="#apps"'));
+    assert.ok(!html.includes('id="apps"'));
+    assert.match(html, /<h1>Libraries for people who build software\.<\/h1>/);
+    assert.ok(!html.includes("source-available"));
+  });
+  it("says source-available only when a shown entry is", () => {
+    const html = renderPage([live({ license: "FSL-1.1-ALv2" }), library({ license: "MIT" })], { year: 2026 });
+    assert.match(html, /open source and source-available/);
+    assert.match(html, /<h1>Apps and libraries for people who build software\.<\/h1>/);
+  });
+
   const apps = validateApps({
     apps: [
       live({ repo: "https://github.com/khorum-tech/demo", license: "MIT", note: "Invite-only" }),

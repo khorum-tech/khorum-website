@@ -11,6 +11,7 @@
 #   repo:      https link to the source (optional; leave out for a private repo)
 #   license:   SPDX id, such as MIT, Apache-2.0 or FSL-1.1-ALv2 (optional)
 #   note:      a short extra line, such as "Invite-only for now" (optional)
+#   hidden:    true keeps the entry here (and its version up to date) without showing it on the site (optional)
 #   languages: what it is written in or for, as a list. One or more of: kotlin, java, typescript, javascript,
 #              python, github-actions. New ones go in LANGUAGES in scripts/build.mjs. Visitors filter by these.
 #   packages:  where it is published, as a list of {registry, name}. A live library needs at least one.
@@ -33,6 +34,7 @@ apps:
     repo: https://github.com/khorum-tech/daidal
     license: FSL-1.1-ALv2
     note: Invite-only for now. Self-hosting works on a Cloudflare account.
+    hidden: true
     languages: [typescript]
     packages:
       - registry: npm

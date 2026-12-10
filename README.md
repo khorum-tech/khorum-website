@@ -14,6 +14,10 @@ second part, since a live library needs a `packages` entry naming where it is pu
 Gradle Plugin Portal, or GitHub for things used straight from the repository). Each entry also says what it is
 written in or for under `languages`; visitors filter the library index by those.
 
+`hidden: true` keeps an entry in `apps.yaml`, with its version still kept up to date, without showing it anywhere on
+the page. Daidal is hidden this way for now. A section with nothing shown drops off the page with its link, and the
+page only says "source-available" while a shown entry is.
+
 ## Look
 
 One typeface, Instrument Sans, served from [`site/fonts`](site/fonts) under the SIL Open Font License (the CSP
@@ -26,7 +30,8 @@ which the CSP in [`site/_headers`](site/_headers) blocks.
 3D theatre that turns slowly and follows the pointer, lights up a seat and its entry together, and makes the language
 buttons work. Once the list holds more than one app, the panels show one at a time, with a button per app to click
 through them (nothing rotates on its own). With the script blocked the page still shows the flat plan and the whole list, and with reduced motion
-requested the theatre stands still.
+requested the theatre stands still. The theatre also holds still while the page scrolls and picks up a moment after,
+since redrawing it on every frame of a scroll made the Apps and Libraries links stutter.
 
 ## Add or change an entry
 

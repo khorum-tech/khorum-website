@@ -22,7 +22,9 @@ const SPDX = /^[A-Za-z0-9.+-]+$/;
 /** A released version, such as 1.4.0 or 2.0.0-rc.1. public-cicd sets it after each publish. */
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 const TEXT_FIELDS = ["id", "name", "kind", "status", "blurb", "url", "repo", "license", "note"];
-const FIELDS = [...TEXT_FIELDS, "languages", "packages"];
+const FIELDS = [...TEXT_FIELDS, "languages", "packages", "hidden"];
+/** Licenses that let people read the source but are not open source. */
+const SOURCE_AVAILABLE = /^(FSL|BUSL)-/;
 
 /** What an entry can be written in or for: the key goes in apps.yaml, the label on the page. */
 export const LANGUAGES = {
@@ -118,6 +120,7 @@ export function validateApps(data) {
         if (reason) problems.push(`${at}: \`${key}\` ${reason}`);
       }
     }
+    if (app.hidden !== undefined && typeof app.hidden !== "boolean") problems.push(`${at}: \`hidden\` must be true or false`);
     if (app.languages !== undefined) {
       if (!Array.isArray(app.languages)) problems.push(`${at}: \`languages\` must be a list`);
       else {
@@ -151,6 +154,7 @@ export function validateApps(data) {
       problems.push(`${at}: \`license\` should be an SPDX id such as MIT or Apache-2.0`);
     }
   });
+  if (!problems.length && apps.every((a) => a.hidden)) problems.push("every entry is hidden; show at least one");
   if (problems.length) throw new Error(`apps.yaml has ${problems.length} problem(s):\n- ${problems.join("\n- ")}`);
   return apps;
 }
@@ -316,10 +320,28 @@ export function renderTheatre(entries) {
 /** The whole index.html. `channel` is "prod" or "stage"; `year` keeps the output reproducible in tests. */
 export function renderPage(apps, { channel = "prod", year = new Date().getUTCFullYear() } = {}) {
   const stage = channel === "stage";
+  apps = apps.filter((a) => !a.hidden);
   const hosted = ordered(apps.filter((a) => a.kind === "app"));
   const libraries = ordered(apps.filter((a) => a.kind === "library"));
   const title = "Khorum: apps and libraries for people who build software";
-  const description = "Hosted apps and published libraries from Khorum, open source and source-available, each with its license.";
+  const mixed = apps.some((a) => SOURCE_AVAILABLE.test(a.license ?? ""));
+  const offer = [hosted.length ? "hosted apps" : "", libraries.length ? "published libraries" : ""].filter(Boolean).join(" and ");
+  const description = `${offer[0].toUpperCase()}${offer.slice(1)} from Khorum, ${mixed ? "open source and source-available" : "open source"}, each with its license.`;
+  const lede = [
+    hosted.length && libraries.length
+      ? "Hosted apps to open in a browser, and published libraries to add to your own build."
+      : hosted.length
+        ? "Hosted apps to open in a browser."
+        : "Published libraries to add to your own build.",
+    mixed
+      ? "Some are open source and some are source-available, so each entry names its license."
+      : "All of them are open source, and each entry names its license.",
+  ].join(" ");
+  const heading = hosted.length && libraries.length
+    ? "Apps and libraries for people who build software."
+    : hosted.length
+      ? "Apps for people who build software."
+      : "Libraries for people who build software.";
   const nav = [
     hosted.length ? `<a href="#apps">Apps</a>` : "",
     libraries.length ? `<a href="#libraries">Libraries</a>` : "",
@@ -356,8 +378,8 @@ ${stage ? `  <div class="stage-banner" role="note">Stage: a preview of the next 
   </header>
   <div class="hero wrap">
     <div class="hero-text">
-      <h1>Apps and libraries for people who build software.</h1>
-      <p class="lede">Hosted apps to open in a browser, and published libraries to add to your own build. Some are open source and some are source-available, so each entry names its license.</p>
+      <h1>${heading}</h1>
+      <p class="lede">${lede}</p>
     </div>
     <div class="hero-plan">
       ${renderTheatre([...hosted, ...libraries])}
