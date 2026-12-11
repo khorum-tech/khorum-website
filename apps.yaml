@@ -7,10 +7,12 @@
 #   kind:      app (a hosted app) or library (code or tooling you add to your own project)
 #   status:    live, or coming-soon (shown muted, with no link)
 #   blurb:     one sentence
-#   url:       https link to the app (required when live, left out when coming-soon). Never a -stage hostname.
+#   url:       https link to a hosted app people can open. Never a -stage hostname. A live entry needs a url or a
+#              repo; with no url, the main link goes to the repo. Left out when coming-soon.
 #   repo:      https link to the source (optional; leave out for a private repo)
 #   license:   SPDX id, such as MIT, Apache-2.0 or FSL-1.1-ALv2 (optional)
 #   note:      a short extra line, such as "Invite-only for now" (optional)
+#   hidden:    true keeps the entry here (and its version up to date) without showing it on the site (optional)
 #   languages: what it is written in or for, as a list. One or more of: kotlin, java, typescript, javascript,
 #              python, github-actions. New ones go in LANGUAGES in scripts/build.mjs. Visitors filter by these.
 #   packages:  where it is published, as a list of {registry, name}. A live library needs at least one.
@@ -18,8 +20,15 @@
 #                npm                   package name, such as @khorum-oss/leyline-core
 #                gradle-plugin-portal  plugin id
 #                github                owner/repo, for things used straight from the repository
+#                docker-hub            namespace/image, such as khorumtech/spektr
+#                ghcr                  owner/image on ghcr.io, such as khorum-tech/spektr
 #              Each package can carry `version`, the latest release, in quotes ("1.4.0"). public-cicd's publish
 #              workflows set it after a release; editing it by hand works too.
+#
+#   parts:     for a family of several pieces (Spektr's server, DSL, test library and Gradle plugin), one entry per
+#              piece, each with name, blurb (optional), repo (optional, when it differs from the family's) and
+#              packages (optional, same shape as above). The family shows as one entry with its parts listed.
+#              public-cicd finds a part's packages by registry and name, just like top-level ones.
 #
 # For a library, url is where people start: usually the repo.
 
@@ -29,10 +38,9 @@ apps:
     kind: app
     status: live
     blurb: Architecture diagrams that stay true, with typed nodes, tags, views and linked C4 levels in a small format an AI can read and write.
-    url: https://daidal.khorum.org
     repo: https://github.com/khorum-tech/daidal
     license: FSL-1.1-ALv2
-    note: Invite-only for now. Self-hosting works on a Cloudflare account.
+    note: Run it yourself on a Cloudflare account.
     languages: [typescript]
     packages:
       - registry: npm
@@ -47,9 +55,27 @@ apps:
     repo: https://github.com/khorum-tech/spektr
     license: MIT
     languages: [kotlin, java]
-    packages:
-      - registry: maven-central
-        name: org.khorum.oss.spektr:spektr-dsl
+    parts:
+      - name: Spektr server
+        blurb: The mock server, which loads REST and SOAP endpoints from JAR files at runtime.
+      - name: Spektr DSL
+        blurb: Define the REST and SOAP endpoints the server mocks, in Kotlin.
+        repo: https://github.com/khorum-tech/spektr-dsl
+        packages:
+          - registry: maven-central
+            name: org.khorum.oss.spektr:spektr-dsl
+      - name: Spektr Test
+        blurb: Use Spektr from your tests.
+        repo: https://github.com/khorum-tech/spektr-test
+        packages:
+          - registry: maven-central
+            name: org.khorum.oss.spektr:spektr-test
+      - name: Spektr Gradle plugin
+        blurb: Build and version endpoint JARs for the server in Gradle.
+        repo: https://github.com/khorum-tech/spektr-gradle-plugin
+        packages:
+          - registry: gradle-plugin-portal
+            name: org.khorum.oss.plugins.open.spektr
 
   - id: konstellation
     name: Konstellation
@@ -60,9 +86,18 @@ apps:
     repo: https://github.com/khorum-tech/konstellation-dsl
     license: Apache-2.0
     languages: [kotlin]
-    packages:
-      - registry: maven-central
-        name: org.khorum.oss.konstellation:konstellation-dsl
+    parts:
+      - name: Konstellation DSL
+        blurb: The KSP processor that generates a DSL from your annotated data classes.
+        packages:
+          - registry: maven-central
+            name: org.khorum.oss.konstellation:konstellation-dsl
+      - name: Konstellation Meta DSL
+        blurb: The annotations and runtime helpers your code uses with the processor.
+        repo: https://github.com/khorum-tech/konstellation-meta-dsl
+        packages:
+          - registry: maven-central
+            name: org.khorum.oss.konstellation:konstellation-meta-dsl
 
   - id: leyline
     name: Leyline

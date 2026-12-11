@@ -162,7 +162,12 @@
     };
   });
 
+  // Redrawing the theatre rewrites every path, and the browser then repaints the whole drawing. So a frame only
+  // draws when the camera has moved enough to see.
+  let drawn = { yaw: NaN, pitch: NaN };
   const draw = () => {
+    if (Math.abs(yaw - drawn.yaw) < 2e-4 && Math.abs(pitch - drawn.pitch) < 2e-4) return;
+    drawn = { yaw, pitch };
     for (const { path, points, close } of shapes) path.setAttribute("d", trace(points, close));
     for (const { at, circle, size, text } of marks) {
       const [x, y, scale] = project(...at);
@@ -186,9 +191,12 @@
 
   const pointer = { x: 0, y: 0 }; // -1..1 across the hero, 0 when the pointer is elsewhere
   const hero = svg.closest(".hero") ?? svg;
+  // Measured once per pointer visit, not on every move, so moving the pointer never forces a layout.
+  let box = null;
+  hero.addEventListener("pointerenter", () => (box = null));
   hero.addEventListener("pointermove", (event) => {
     if (event.pointerType === "touch") return;
-    const box = hero.getBoundingClientRect();
+    box ??= hero.getBoundingClientRect();
     pointer.x = ((event.clientX - box.left) / box.width) * 2 - 1;
     pointer.y = ((event.clientY - box.top) / box.height) * 2 - 1;
   });
@@ -199,6 +207,11 @@
   let started = 0;
   let frame = 0;
   let visible = true;
+  // While the page scrolls (a wheel, a swipe, or the smooth scroll after clicking Apps or Libraries), the theatre
+  // holds still: repainting it on every frame of a scroll is what made those links stutter. It picks up again a
+  // moment after the scrolling stops.
+  let scrolling = false;
+  let settle = 0;
   const tick = (now) => {
     frame = 0;
     started ||= now;
@@ -210,11 +223,27 @@
     yaw += (wantYaw - yaw) * follow;
     pitch += (wantPitch - pitch) * follow;
     draw();
-    if (visible && !document.hidden) frame = requestAnimationFrame(tick);
+    if (visible && !scrolling && !document.hidden) frame = requestAnimationFrame(tick);
   };
   const run = () => {
-    if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick);
+    if (!frame && visible && !scrolling && !document.hidden) frame = requestAnimationFrame(tick);
   };
+  const pause = () => {
+    scrolling = true;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      scrolling = false;
+      box = null;
+      run();
+    }, 200);
+  };
+  addEventListener("scroll", pause, { passive: true });
+  // Clicking an in-page link starts a smooth scroll; stop drawing before its first frame, not after.
+  document.addEventListener("click", (event) => {
+    if (event.target.closest?.('a[href^="#"]')) pause();
+  });
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     run();

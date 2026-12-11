@@ -9,10 +9,23 @@ is plain HTML and CSS with one small script, hosted as a Cloudflare Worker with 
 
 ## What belongs on the list
 
-Only what people can use today: a hosted app that is up, or a library that is published. The build enforces the
-second part, since a live library needs a `packages` entry naming where it is published (Maven Central, npm, the
-Gradle Plugin Portal, or GitHub for things used straight from the repository). Each entry also says what it is
-written in or for under `languages`; visitors filter the library index by those.
+Only what people can use today: an app people can run or open, or a library that is published. The build enforces
+the second part, since a live library needs a `packages` entry naming where it is published (Maven Central, npm, the
+Gradle Plugin Portal, Docker Hub, the GitHub Container Registry, or GitHub for things used straight from the
+repository). Each entry also says what it is written in or for under `languages`; visitors filter the library index
+by those.
+
+An app with a `url` is hosted, and its main link opens it. An app with only a `repo`, like Daidal, links to its
+source instead, and the page calls it an app to run yourself.
+
+A family of several pieces, such as Spektr (server, DSL, test library and Gradle plugin) or Konstellation (the DSL
+processor and its meta DSL), is one entry with `parts`. Each part has a name, a short blurb, its own repo if it has
+one, and its own `packages`, so one part can list several places at once (Maven Central now, a Docker image later).
+public-cicd's version update finds a part's packages the same way it finds an entry's.
+
+`hidden: true` keeps an entry in `apps.yaml`, with its version still kept up to date, without showing it anywhere on
+the page. A section with nothing shown drops off the page with its link, and the page only says "source-available"
+while a shown entry is.
 
 ## Look
 
@@ -26,7 +39,13 @@ which the CSP in [`site/_headers`](site/_headers) blocks.
 3D theatre that turns slowly and follows the pointer, lights up a seat and its entry together, and makes the language
 buttons work. Once the list holds more than one app, the panels show one at a time, with a button per app to click
 through them (nothing rotates on its own). With the script blocked the page still shows the flat plan and the whole list, and with reduced motion
-requested the theatre stands still.
+requested the theatre stands still. The theatre also holds still while the page scrolls and picks up a moment after,
+since redrawing it on every frame of a scroll made the Apps and Libraries links stutter.
+
+The logo is the word in lowercase with a ring standing in for the o: one piece of the ring is missing, and a dot
+completes it. The header, footer and 404 page draw it inline (`LOGO` in `scripts/build.mjs`), and the favicon shows
+the ring alone. [`brand/`](brand) keeps the full set as standalone SVGs (symbol, wordmark and icon, for light, dark
+and purple backgrounds), with the letters as outlines so they need no font.
 
 ## Add or change an entry
 
