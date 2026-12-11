@@ -22,7 +22,10 @@ const SPDX = /^[A-Za-z0-9.+-]+$/;
 /** A released version, such as 1.4.0 or 2.0.0-rc.1. public-cicd sets it after each publish. */
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 const TEXT_FIELDS = ["id", "name", "kind", "status", "blurb", "url", "repo", "license", "note"];
-const FIELDS = [...TEXT_FIELDS, "languages", "packages", "hidden"];
+const FIELDS = [...TEXT_FIELDS, "languages", "packages", "parts", "hidden"];
+/** A part of a family entry, such as one library of several: what it is, and where it is published. */
+const PART_TEXT_FIELDS = ["name", "blurb", "repo"];
+const PART_FIELDS = [...PART_TEXT_FIELDS, "packages"];
 /** Licenses that let people read the source but are not open source. */
 const SOURCE_AVAILABLE = /^(FSL|BUSL)-/;
 
@@ -62,6 +65,21 @@ export const REGISTRIES = {
     hint: "owner/repo",
     url: (name) => `https://github.com/${name}`,
   },
+  "docker-hub": {
+    label: "Docker Hub",
+    name: /^[a-z0-9]+(?:[._-][a-z0-9]+)*\/[a-z0-9]+(?:[._-][a-z0-9]+)*$/,
+    hint: "namespace/image",
+    url: (name) => `https://hub.docker.com/r/${name}`,
+  },
+  ghcr: {
+    label: "GitHub Container Registry",
+    name: /^[A-Za-z0-9-]+\/[a-z0-9]+(?:[._-][a-z0-9]+)*$/,
+    hint: "owner/image",
+    url: (name) => {
+      const [owner, image] = name.split("/");
+      return `https://github.com/orgs/${owner}/packages/container/package/${image}`;
+    },
+  },
 };
 
 /** An https URL whose host isn't a stage twin (the site lists prod only). Returns a reason, or "" when fine. */
@@ -79,6 +97,32 @@ function checkUrl(value) {
   }
   return "";
 }
+
+/** Check a `packages` list (an entry's or a part's), adding a line to `problems` for each mistake. */
+function checkPackages(at, packages, problems) {
+  if (packages === undefined) return;
+  if (!Array.isArray(packages)) {
+    problems.push(`${at}: \`packages\` must be a list`);
+    return;
+  }
+  packages.forEach((pkg, j) => {
+    const registry = Object.hasOwn(REGISTRIES, pkg?.registry) ? REGISTRIES[pkg.registry] : null;
+    if (!registry) {
+      problems.push(`${at}: packages[${j}] needs a \`registry\`, one of ${Object.keys(REGISTRIES).join(", ")}`);
+    } else if (typeof pkg.name !== "string" || !registry.name.test(pkg.name)) {
+      problems.push(`${at}: packages[${j}] \`name\` must be ${registry.hint} for ${pkg.registry}`);
+    }
+    if (pkg?.version !== undefined && !(typeof pkg.version === "string" && VERSION.test(pkg.version))) {
+      problems.push(`${at}: packages[${j}] \`version\` must be a released version such as "1.4.0", in quotes`);
+    }
+  });
+}
+
+/** Every package an entry lists: its own, then each part's. */
+const allPackages = (app) => [
+  ...(Array.isArray(app.packages) ? app.packages : []),
+  ...(Array.isArray(app.parts) ? app.parts.flatMap((part) => (Array.isArray(part?.packages) ? part.packages : [])) : []),
+];
 
 /**
  * Check apps.yaml's parsed contents. Returns the apps list, or throws one error naming every problem, so a
@@ -112,7 +156,7 @@ export function validateApps(data) {
     if (app.status && !STATUSES.includes(app.status)) {
       problems.push(`${at}: \`status\` must be one of ${STATUSES.join(", ")}`);
     }
-    if (app.status === "live" && !app.url) problems.push(`${at}: a live entry needs a \`url\``);
+    if (app.status === "live" && !app.url && !app.repo) problems.push(`${at}: a live entry needs a \`url\` or a \`repo\``);
     if (app.status === "coming-soon" && app.url) problems.push(`${at}: a coming-soon entry has no \`url\` yet`);
     for (const key of ["url", "repo"]) {
       if (typeof app[key] === "string") {
@@ -131,23 +175,32 @@ export function validateApps(data) {
         }
       }
     }
-    if (app.packages !== undefined) {
-      if (!Array.isArray(app.packages)) problems.push(`${at}: \`packages\` must be a list`);
+    checkPackages(at, app.packages, problems);
+    if (app.parts !== undefined) {
+      if (!Array.isArray(app.parts) || app.parts.length === 0) problems.push(`${at}: \`parts\` must be a non-empty list`);
       else {
-        app.packages.forEach((pkg, j) => {
-          const registry = Object.hasOwn(REGISTRIES, pkg?.registry) ? REGISTRIES[pkg.registry] : null;
-          if (!registry) {
-            problems.push(`${at}: packages[${j}] needs a \`registry\`, one of ${Object.keys(REGISTRIES).join(", ")}`);
-          } else if (typeof pkg.name !== "string" || !registry.name.test(pkg.name)) {
-            problems.push(`${at}: packages[${j}] \`name\` must be ${registry.hint} for ${pkg.registry}`);
+        app.parts.forEach((part, j) => {
+          const where = `${at} parts[${j}]${part?.name ? ` (${part.name})` : ""}`;
+          if (!part || typeof part !== "object" || Array.isArray(part)) {
+            problems.push(`${where}: must be a mapping`);
+            return;
           }
-          if (pkg?.version !== undefined && !(typeof pkg.version === "string" && VERSION.test(pkg.version))) {
-            problems.push(`${at}: packages[${j}] \`version\` must be a released version such as "1.4.0", in quotes`);
+          for (const key of Object.keys(part)) {
+            if (!PART_FIELDS.includes(key)) problems.push(`${where}: unknown field \`${key}\``);
           }
+          for (const key of PART_TEXT_FIELDS) {
+            if (part[key] !== undefined && typeof part[key] !== "string") problems.push(`${where}: \`${key}\` must be text`);
+          }
+          if (!part.name) problems.push(`${where}: \`name\` is required`);
+          if (typeof part.repo === "string") {
+            const reason = checkUrl(part.repo);
+            if (reason) problems.push(`${where}: \`repo\` ${reason}`);
+          }
+          checkPackages(where, part.packages, problems);
         });
       }
     }
-    if (app.kind === "library" && app.status === "live" && !(Array.isArray(app.packages) && app.packages.length)) {
+    if (app.kind === "library" && app.status === "live" && !allPackages(app).length) {
       problems.push(`${at}: a live library needs a \`packages\` entry; list it once it is published`);
     }
     if (typeof app.license === "string" && !SPDX.test(app.license)) {
@@ -176,17 +229,41 @@ const LICENSE_URL = (id) => `https://spdx.org/licenses/${encodeURIComponent(id)}
 /** The K mark, shared by the header and the 404 page. Colours come from styles.css. */
 export const MARK = `<svg class="mark" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><rect class="mark-bg" width="64" height="64" rx="14"/><path class="mark-k" d="M20 14h8v15l13-15h10L37 30l15 20H42L31 35l-3 3v12h-8z"/></svg>`;
 
+/** Where an entry's main link goes: the hosted app, or else its source. */
+const mainUrl = (app) => app.url ?? app.repo;
 const mainLabel = (app) => {
-  const isRepoLink = app.repo && app.url === app.repo;
+  const isRepoLink = app.repo && mainUrl(app) === app.repo;
   return isRepoLink ? "View on GitHub" : `Open ${new URL(app.url).host}`;
 };
+
+/** Package links, each with its registry and, once released, its version. */
+function packageLinks(packages) {
+  return (packages ?? [])
+    .map((pkg) => {
+      const registry = REGISTRIES[pkg.registry];
+      const version = pkg.version ? `<span class="version">${escapeHtml(pkg.version)}</span>` : "";
+      return `<a class="package" href="${escapeHtml(registry.url(pkg.name))}"><span class="registry">${registry.label}</span><code>${escapeHtml(pkg.name)}</code>${version}</a>`;
+    })
+    .join("");
+}
+
+/** A family's parts: each one's name, what it does, and where to get it. */
+function partList(app) {
+  if (!app.parts?.length) return "";
+  const items = app.parts.map((part) => {
+    const packages = packageLinks(part.packages);
+    const source = part.repo && part.repo !== app.repo ? `<a class="part-source" href="${escapeHtml(part.repo)}">Source</a>` : "";
+    return `<li class="part"><div class="part-head"><h4>${escapeHtml(part.name)}</h4>${source}</div>${part.blurb ? `<p class="part-blurb">${escapeHtml(part.blurb)}</p>` : ""}${packages ? `<p class="packages">${packages}</p>` : ""}</li>`;
+  });
+  return `<ul class="parts" aria-label="${escapeHtml(app.name)} is made of">${items.join("")}</ul>`;
+}
 
 /** The links and license of one entry: the same pieces whether it is drawn as a panel or a row. */
 function parts(app) {
   const live = app.status === "live";
-  const isRepoLink = app.url && app.repo && app.url === app.repo;
+  const isRepoLink = app.repo && mainUrl(app) === app.repo;
   const links = [];
-  if (live) links.push(`<a class="primary" href="${escapeHtml(app.url)}">${escapeHtml(mainLabel(app))}</a>`);
+  if (live) links.push(`<a class="primary" href="${escapeHtml(mainUrl(app))}">${escapeHtml(mainLabel(app))}</a>`);
   if (app.repo && !isRepoLink) links.push(`<a href="${escapeHtml(app.repo)}">Source</a>`);
   const badges = [
     live ? "" : `<span class="badge soon">Coming soon</span>`,
@@ -196,32 +273,26 @@ function parts(app) {
   const langs = languages.length
     ? `<ul class="langs" aria-label="Languages">${languages.map((l) => `<li class="lang lang-${l}">${LANGUAGES[l]}</li>`).join("")}</ul>`
     : "";
-  const packages = (app.packages ?? [])
-    .map((pkg) => {
-      const registry = REGISTRIES[pkg.registry];
-      const version = pkg.version ? `<span class="version">${escapeHtml(pkg.version)}</span>` : "";
-      return `<a class="package" href="${escapeHtml(registry.url(pkg.name))}"><span class="registry">${registry.label}</span><code>${escapeHtml(pkg.name)}</code>${version}</a>`;
-    })
-    .join("");
+  const packages = packageLinks(app.packages);
   const data = ` data-languages="${languages.join(" ")}"`;
-  return { live, links, badges, langs, packages: packages ? `<p class="packages">${packages}</p>` : "", data };
+  return { live, links, badges, langs, packages: packages ? `<p class="packages">${packages}</p>` : "", family: partList(app), data };
 }
 
 /** A hosted app: a full panel, the loudest thing on the page. */
 function panel(app) {
-  const { live, links, badges, langs, packages, data } = parts(app);
+  const { live, links, badges, langs, packages, family, data } = parts(app);
   return `        <li class="panel${live ? "" : " is-soon"}" id="${escapeHtml(app.id)}"${data}>
           <div class="panel-head">
             <h3>${escapeHtml(app.name)}</h3>
             <div class="badges">${langs}${badges}</div>
           </div>
           <p class="blurb">${escapeHtml(app.blurb)}</p>
-${app.note ? `          <p class="note">${escapeHtml(app.note)}</p>\n` : ""}${packages ? `          ${packages}\n` : ""}${links.length ? `          <p class="links">${links.join("")}</p>\n` : ""}        </li>`;
+${app.note ? `          <p class="note">${escapeHtml(app.note)}</p>\n` : ""}${packages ? `          ${packages}\n` : ""}${family ? `          ${family}\n` : ""}${links.length ? `          <p class="links">${links.join("")}</p>\n` : ""}        </li>`;
 }
 
 /** A library: one row of the index (name and license, what it does, where to get it). */
 function row(app) {
-  const { live, links, badges, langs, packages, data } = parts(app);
+  const { live, links, badges, langs, packages, family, data } = parts(app);
   return `        <li class="row${live ? "" : " is-soon"}" id="${escapeHtml(app.id)}"${data}>
           <div class="row-name">
             <h3>${escapeHtml(app.name)}</h3>
@@ -229,7 +300,7 @@ function row(app) {
           </div>
           <div class="row-body">
             <p class="blurb">${escapeHtml(app.blurb)}</p>
-${app.note ? `            <p class="note">${escapeHtml(app.note)}</p>\n` : ""}${packages ? `            ${packages}\n` : ""}          </div>
+${app.note ? `            <p class="note">${escapeHtml(app.note)}</p>\n` : ""}${packages ? `            ${packages}\n` : ""}${family ? `            ${family}\n` : ""}          </div>
 ${links.length ? `          <p class="links">${links.join("")}</p>\n` : ""}        </li>`;
 }
 
@@ -325,13 +396,13 @@ export function renderPage(apps, { channel = "prod", year = new Date().getUTCFul
   const libraries = ordered(apps.filter((a) => a.kind === "library"));
   const title = "Khorum: apps and libraries for people who build software";
   const mixed = apps.some((a) => SOURCE_AVAILABLE.test(a.license ?? ""));
-  const offer = [hosted.length ? "hosted apps" : "", libraries.length ? "published libraries" : ""].filter(Boolean).join(" and ");
+  const offer = [hosted.length ? (hosted.some((a) => a.url) ? "hosted apps" : "apps") : "", libraries.length ? "published libraries" : ""].filter(Boolean).join(" and ");
   const description = `${offer[0].toUpperCase()}${offer.slice(1)} from Khorum, ${mixed ? "open source and source-available" : "open source"}, each with its license.`;
   const lede = [
     hosted.length && libraries.length
-      ? "Hosted apps to open in a browser, and published libraries to add to your own build."
+      ? `${hosted.some((a) => a.url) ? "Hosted apps to open in a browser" : "Apps to run yourself"}, and published libraries to add to your own build.`
       : hosted.length
-        ? "Hosted apps to open in a browser."
+        ? `${hosted.some((a) => a.url) ? "Hosted apps to open in a browser" : "Apps to run yourself"}.`
         : "Published libraries to add to your own build.",
     mixed
       ? "Some are open source and some are source-available, so each entry names its license."
@@ -342,6 +413,11 @@ export function renderPage(apps, { channel = "prod", year = new Date().getUTCFul
     : hosted.length
       ? "Apps for people who build software."
       : "Libraries for people who build software.";
+  const appsIntro = hosted.every((a) => a.url)
+    ? "Hosted by Khorum. Open one in a browser."
+    : hosted.some((a) => a.url)
+      ? "Open a hosted one in a browser, or run one yourself from its source."
+      : "Whole applications to run yourself, from their source.";
   const nav = [
     hosted.length ? `<a href="#apps">Apps</a>` : "",
     libraries.length ? `<a href="#libraries">Libraries</a>` : "",
@@ -388,7 +464,7 @@ ${stage ? `  <div class="stage-banner" role="note">Stage: a preview of the next 
   </div>
   <main id="main" class="wrap">
 ${[
-  section("apps", "Apps", "Hosted by Khorum. Open one in a browser.", hosted, hosted.length > 1 ? "panels is-carousel" : "panels", panel, pager(hosted)),
+  section("apps", "Apps", appsIntro, hosted, hosted.length > 1 ? "panels is-carousel" : "panels", panel, pager(hosted)),
   section("libraries", "Libraries", "Published and ready to add to your build.", libraries, "rows", row, filter(libraries)),
 ]
   .filter(Boolean)

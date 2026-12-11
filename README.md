@@ -9,14 +9,23 @@ is plain HTML and CSS with one small script, hosted as a Cloudflare Worker with 
 
 ## What belongs on the list
 
-Only what people can use today: a hosted app that is up, or a library that is published. The build enforces the
-second part, since a live library needs a `packages` entry naming where it is published (Maven Central, npm, the
-Gradle Plugin Portal, or GitHub for things used straight from the repository). Each entry also says what it is
-written in or for under `languages`; visitors filter the library index by those.
+Only what people can use today: an app people can run or open, or a library that is published. The build enforces
+the second part, since a live library needs a `packages` entry naming where it is published (Maven Central, npm, the
+Gradle Plugin Portal, Docker Hub, the GitHub Container Registry, or GitHub for things used straight from the
+repository). Each entry also says what it is written in or for under `languages`; visitors filter the library index
+by those.
+
+An app with a `url` is hosted, and its main link opens it. An app with only a `repo`, like Daidal, links to its
+source instead, and the page calls it an app to run yourself.
+
+A family of several pieces, such as Spektr (server, DSL, test library and Gradle plugin) or Konstellation (the DSL
+processor and its meta DSL), is one entry with `parts`. Each part has a name, a short blurb, its own repo if it has
+one, and its own `packages`, so one part can list several places at once (Maven Central now, a Docker image later).
+public-cicd's version update finds a part's packages the same way it finds an entry's.
 
 `hidden: true` keeps an entry in `apps.yaml`, with its version still kept up to date, without showing it anywhere on
-the page. Daidal is hidden this way for now. A section with nothing shown drops off the page with its link, and the
-page only says "source-available" while a shown entry is.
+the page. A section with nothing shown drops off the page with its link, and the page only says "source-available"
+while a shown entry is.
 
 ## Look
 

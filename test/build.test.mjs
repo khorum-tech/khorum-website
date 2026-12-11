@@ -42,7 +42,30 @@ describe("validateApps", () => {
   it("rejects a bad id", () => rejects([live({ id: "Bad Id" })], /lowercase/));
   it("rejects an unknown kind", () => rejects([live({ kind: "tool" })], /`kind` must be one of/));
   it("rejects an unknown status", () => rejects([live({ status: "beta" })], /`status` must be one of/));
-  it("needs a url when live", () => rejects([live({ url: undefined })], /needs a `url`/));
+  it("needs a url or a repo when live", () => rejects([live({ url: undefined })], /needs a `url` or a `repo`/));
+  it("accepts a live app with only a repo", () => {
+    validateApps({ apps: [live({ url: undefined, repo: "https://github.com/khorum-tech/demo" })] });
+  });
+  it("rejects a Docker image name that doesn't fit", () => {
+    rejects([library({ packages: [{ registry: "docker-hub", name: "Spektr" }] })], /namespace\/image/);
+    rejects([library({ packages: [{ registry: "ghcr", name: "ghcr.io/khorum-tech/spektr" }] })], /owner\/image/);
+  });
+  describe("parts", () => {
+    const part = (extra = {}) => ({ name: "Demo DSL", packages: published, ...extra });
+    it("accepts a family whose packages are all on its parts", () => {
+      validateApps({ apps: [library({ packages: undefined, parts: [part(), { name: "Demo server" }] })] });
+    });
+    it("still needs a package somewhere for a live library", () => {
+      rejects([library({ packages: undefined, parts: [{ name: "Demo server" }] })], /needs a `packages` entry/);
+    });
+    it("rejects an empty parts list", () => rejects([library({ parts: [] })], /`parts` must be a non-empty list/));
+    it("needs a name on each part", () => rejects([library({ parts: [part({ name: undefined })] })], /parts\[0\]: `name` is required/));
+    it("rejects an unknown field on a part", () => rejects([library({ parts: [part({ url: "https://x.org" })] })], /unknown field `url`/));
+    it("checks a part's repo and packages", () => {
+      rejects([library({ parts: [part({ repo: "http://github.com/x/y" })] })], /`repo` must start with https/);
+      rejects([library({ parts: [part({ packages: [{ registry: "npm", name: "Bad Name" }] })] })], /\(Demo DSL\): packages\[0\]/);
+    });
+  });
   it("has no url when coming soon", () => rejects([live({ status: "coming-soon" })], /has no `url` yet/));
   it("needs https", () => rejects([live({ url: "http://demo.khorum.org" })], /https/));
   it("rejects a non-URL", () => rejects([live({ repo: "khorum-tech/demo" })], /not a URL/));
@@ -61,7 +84,14 @@ describe("validateApps", () => {
     rejects([library({ packages: [{ registry: "github", name: "khorum-tech" }] })], /owner\/repo/);
   });
   it("accepts a name on every registry", () => {
-    const names = { "maven-central": "org.khorum:x", npm: "@khorum/x", "gradle-plugin-portal": "org.khorum.x", github: "khorum-tech/x" };
+    const names = {
+      "maven-central": "org.khorum:x",
+      npm: "@khorum/x",
+      "gradle-plugin-portal": "org.khorum.x",
+      github: "khorum-tech/x",
+      "docker-hub": "khorumtech/spektr",
+      ghcr: "khorum-tech/spektr",
+    };
     assert.deepEqual(Object.keys(names).sort(), Object.keys(REGISTRIES).sort());
     for (const [registry, name] of Object.entries(names)) validateApps({ apps: [library({ packages: [{ registry, name }] })] });
   });
@@ -81,6 +111,27 @@ describe("validateApps", () => {
 });
 
 describe("renderPage", () => {
+  it("links a repo-only app to its source, with no hosted link", () => {
+    const html = renderPage([live({ url: undefined, repo: "https://github.com/khorum-tech/demo" }), library()], { year: 2026 });
+    assert.match(html, /<a class="primary" href="https:\/\/github.com\/khorum-tech\/demo">View on GitHub<\/a>/);
+    assert.doesNotMatch(html, /demo\.khorum\.org/);
+    assert.match(html, /Whole applications to run yourself, from their source\./);
+    assert.match(html, /Apps to run yourself, and published libraries/);
+  });
+  it("lists a family's parts with their packages and versions", () => {
+    const parts = [
+      { name: "Demo server", blurb: "Runs the mocks." },
+      { name: "Demo DSL", repo: "https://github.com/khorum-tech/demo-dsl", packages: [{ ...published[0], version: "1.1.0" }] },
+      { name: "Demo image", packages: [{ registry: "docker-hub", name: "khorumtech/demo" }] },
+    ];
+    const html = renderPage([live(), library({ packages: undefined, parts })], { year: 2026 });
+    assert.match(html, /<ul class="parts" aria-label="Lib is made of">/);
+    assert.equal(html.match(/<li class="part">/g).length, 3);
+    assert.match(html, /<h4>Demo server<\/h4><\/div><p class="part-blurb">Runs the mocks\.<\/p><\/li>/);
+    assert.match(html, /<a class="part-source" href="https:\/\/github.com\/khorum-tech\/demo-dsl">Source<\/a>/);
+    assert.match(html, /demo-core<\/code><span class="version">1\.1\.0<\/span>/);
+    assert.match(html, /href="https:\/\/hub.docker.com\/r\/khorumtech\/demo"><span class="registry">Docker Hub<\/span>/);
+  });
   it("leaves a hidden entry off the page entirely", () => {
     const html = renderPage([live({ hidden: true, license: "FSL-1.1-ALv2" }), library({ license: "MIT" })], { year: 2026 });
     assert.ok(!html.includes("Demo"));
