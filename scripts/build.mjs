@@ -226,8 +226,9 @@ const SITE_URL = "https://khorum.org";
 const ORG_URL = "https://github.com/khorum-tech";
 const LICENSE_URL = (id) => `https://spdx.org/licenses/${encodeURIComponent(id)}.html`;
 
-/** The K mark, shared by the header and the 404 page. Colours come from styles.css. */
-export const MARK = `<svg class="mark" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><rect class="mark-bg" width="64" height="64" rx="14"/><path class="mark-k" d="M20 14h8v15l13-15h10L37 30l15 20H42L31 35l-3 3v12h-8z"/></svg>`;
+/** The Khorum wordmark, shared by the header, the footer and the 404 page: lowercase letters outlined from
+ * Instrument Sans, with a ring and the dot that completes it standing in for the o. Colours come from styles.css. */
+export const LOGO = `<svg class="logo" viewBox="-6.0 -78.7 369.7 86.7" aria-hidden="true" focusable="false"><path class="logo-ink" d="M6.66 0.0V-72.66H19.33V0.0ZM39.56 0.0 16.40 -26.5 38.89 -51.0H54.10L28.13 -24.20L28.76 -28.90L55.10 0.0Z M59.96 0.0V-72.0H72.63V0.0ZM95.79 0.0V-32.19Q95.79 -36.93 93.39 -39.29Q90.99 -41.66 86.36 -41.66Q82.36 -41.66 79.25 -39.86Q76.13 -38.06 74.38 -34.89Q72.63 -31.73 72.63 -27.46L71.33 -39.7Q73.86 -45.33 78.88 -48.66Q83.90 -52.0 90.90 -52.0Q99.23 -52.0 103.85 -47.31Q108.46 -42.63 108.46 -34.83V0.0Z M175.86 0.0V-51.0H188.16V-38.66H188.53V0.0ZM188.53 -26.6 187.23 -38.7Q189.03 -45.2 193.30 -48.6Q197.56 -52.0 203.63 -52.0Q205.73 -52.0 206.63 -51.6V-39.69Q206.13 -39.89 205.23 -39.94Q204.33 -39.99 203.03 -39.99Q195.70 -39.99 192.11 -36.78Q188.53 -33.56 188.53 -26.6Z M228.89 1.0Q223.63 1.0 219.76 -1.25Q215.89 -3.50 213.83 -7.38Q211.76 -11.26 211.76 -16.16V-51.0H224.43V-18.80Q224.43 -14.06 226.78 -11.70Q229.13 -9.33 233.43 -9.33Q237.30 -9.33 240.26 -11.13Q243.23 -12.93 244.98 -16.15Q246.73 -19.36 246.73 -23.53L248.03 -11.3Q245.53 -5.73 240.56 -2.36Q235.59 1.0 228.89 1.0ZM247.09 0.0V-12.0H246.73V-51.0H259.40V0.0Z M270.26 0.0V-51.0H282.56V-39.0H282.93V0.0ZM304.59 0.0V-32.86Q304.59 -37.39 302.36 -39.53Q300.13 -41.66 296.03 -41.66Q292.36 -41.66 289.36 -39.96Q286.36 -38.26 284.65 -35.19Q282.93 -32.13 282.93 -28.00L281.63 -39.7Q284.16 -45.33 289.06 -48.66Q293.96 -52.0 300.46 -52.0Q308.26 -52.0 312.76 -47.54Q317.26 -43.09 317.26 -36.10V0.0ZM338.93 0.0V-32.86Q338.93 -37.39 336.69 -39.53Q334.46 -41.66 330.36 -41.66Q326.70 -41.66 323.70 -39.96Q320.70 -38.26 318.98 -35.19Q317.26 -32.13 317.26 -28.00L315.06 -39.7Q317.60 -45.33 322.70 -48.66Q327.80 -52.0 334.53 -52.0Q342.53 -52.0 347.06 -47.44Q351.60 -42.89 351.60 -35.43V0.0Z M145.77 -51.71A26.50 26.50 0 1 0 168.08 -29.40L155.05 -27.46A13.33 13.33 0 1 1 143.83 -38.68Z"/><circle class="logo-dot" cx="155.95" cy="-39.58" r="7.90"/></svg>`;
 
 /** Where an entry's main link goes: the hosted app, or else its source. */
 const mainUrl = (app) => app.url ?? app.repo;
@@ -449,7 +450,7 @@ ${stage ? `  <meta name="robots" content="noindex, nofollow">\n` : `  <link rel=
 <body>
   <a class="skip" href="#main">Skip to the list</a>
 ${stage ? `  <div class="stage-banner" role="note">Stage: a preview of the next khorum.org</div>\n` : ""}  <header class="top wrap">
-    <a class="wordmark" href="/" aria-label="Khorum, home">${MARK}<span>Khorum</span></a>
+    <a class="wordmark" href="/" aria-label="Khorum, home">${LOGO}</a>
     <nav aria-label="Sections">${nav}</nav>
   </header>
   <div class="hero wrap">
@@ -472,7 +473,7 @@ ${[
   </main>
   <footer>
     <div class="wrap foot">
-      <a class="wordmark" href="/" aria-label="Khorum, home">${MARK}<span>Khorum</span></a>
+      <a class="wordmark" href="/" aria-label="Khorum, home">${LOGO}</a>
       <p>Khorum's public source lives at <a href="${ORG_URL}">github.com/khorum-tech</a>, this site included.</p>
       <p class="copy">© ${year} Khorum</p>
     </div>

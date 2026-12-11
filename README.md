@@ -42,6 +42,11 @@ through them (nothing rotates on its own). With the script blocked the page stil
 requested the theatre stands still. The theatre also holds still while the page scrolls and picks up a moment after,
 since redrawing it on every frame of a scroll made the Apps and Libraries links stutter.
 
+The logo is the word in lowercase with a ring standing in for the o: one piece of the ring is missing, and a dot
+completes it. The header, footer and 404 page draw it inline (`LOGO` in `scripts/build.mjs`), and the favicon shows
+the ring alone. [`brand/`](brand) keeps the full set as standalone SVGs (symbol, wordmark and icon, for light, dark
+and purple backgrounds), with the letters as outlines so they need no font.
+
 ## Add or change an entry
 
 Edit `apps.yaml` (its header lists every field), then:
