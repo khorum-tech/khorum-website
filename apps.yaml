@@ -71,6 +71,7 @@ apps:
         packages:
           - registry: maven-central
             name: org.khorum.oss.spektr:spektr-test
+            version: "1.2.0"
       - name: Spektr Gradle plugin
         blurb: Build and version endpoint JARs for the server in Gradle.
         repo: https://github.com/khorum-tech/spektr-gradle-plugin
